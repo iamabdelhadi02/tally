@@ -11,6 +11,11 @@ test.beforeEach(async ({ context }) => {
 
 async function signIn(page: Page) {
   await page.goto("/");
+  // A Sign out click immediately followed by a goto can lose its POST to
+  // the navigation that replaces it (slowest on a cold dev server), leaving
+  // the session valid. Already signed in is the state callers want, so only
+  // fill credentials when actually signed out.
+  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) return;
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
