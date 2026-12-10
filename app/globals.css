@@ -342,3 +342,95 @@ textarea {
 .answers dd {
   margin: 2px 0 0;
 }
+
+.public-alert {
+  margin-top: 24px;
+}
+
+.public-form {
+  margin-top: 28px;
+  gap: 24px;
+}
+
+.public-question label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.public-form textarea.field {
+  padding: 16px;
+  resize: vertical;
+}
+
+.required-mark {
+  color: var(--muted);
+  font-weight: 480;
+}
+
+.choice-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-fieldset legend {
+  font-size: 0.875rem;
+  font-weight: 560;
+  margin-bottom: 8px;
+}
+
+.public-form .choice-card {
+  flex-direction: row;
+}
+
+.choice-card input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--ink);
+}
+
+.field-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.thanks-page {
+  margin-top: 28px;
+}
+
+.public-link {
+  display: inline-block;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.public-link:hover {
+  border-color: #d4cdc2;
+}
+
+.submission-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.delete-button {
+  color: var(--danger);
+}
+
+.delete-button:hover {
+  color: #881337;
+}

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
-import { currentAccount, readForm, type QuestionKind, type ThankYouBlock } from "@/lib/service";
+import { ThankYouBlocks } from "@/components/thank-you";
+import { currentAccount, readForm, type QuestionKind } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
@@ -18,28 +19,6 @@ function formatSubmitted(iso: string) {
   return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-function ThankYou({ blocks }: { blocks: ThankYouBlock[] }) {
-  const lines: ThankYouBlock[][] = [[]];
-  for (const block of blocks) {
-    if (block.kind === "break") lines.push([]);
-    else lines[lines.length - 1]?.push(block);
-  }
-
-  return lines.map((line, index) => (
-    <p className="thanks-line" key={index}>
-      {line.map((block, blockIndex) =>
-        block.kind === "mention" ? (
-          <span className="mention" key={blockIndex}>
-            {block.prompt}
-          </span>
-        ) : (
-          <span key={blockIndex}>{block.kind === "text" ? block.text : null}</span>
-        ),
-      )}
-    </p>
-  ));
-}
-
 export default async function FormPage({ params }: { params: Promise<{ formId: string }> }) {
   if (!(await currentAccount())) redirect("/");
 
@@ -53,6 +32,12 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
         Forms
       </Link>
       <h1>{form.title}</h1>
+      <section className="block" aria-labelledby="public-link-heading">
+        <h2 id="public-link-heading">Public link</h2>
+        <a className="public-link" href={`/f/${form.id}`}>
+          /f/{form.id}
+        </a>
+      </section>
       <section className="block" aria-labelledby="questions-heading">
         <h2 id="questions-heading">Questions</h2>
         <ol className="question-list" aria-label="Questions">
@@ -87,7 +72,7 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
       <section className="block" aria-labelledby="thanks-heading">
         <h2 id="thanks-heading">Thank-you page</h2>
         <div className="thanks">
-          <ThankYou blocks={form.thankYou} />
+          <ThankYouBlocks blocks={form.thankYou} />
         </div>
       </section>
       <section className="block" aria-labelledby="submissions-heading">
@@ -95,7 +80,17 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
         <ol className="submission-list" aria-label="Submissions">
           {form.submissions.map((submission) => (
             <li className="submission" key={submission.id}>
-              <time dateTime={submission.createdAt}>{formatSubmitted(submission.createdAt)}</time>
+              <div className="submission-heading">
+                <time dateTime={submission.createdAt}>{formatSubmitted(submission.createdAt)}</time>
+                <form
+                  method="post"
+                  action={`/forms/${form.id}/submissions/${submission.id}/delete`}
+                >
+                  <button className="text-button delete-button" type="submit">
+                    Delete
+                  </button>
+                </form>
+              </div>
               <dl className="answers">
                 {submission.answers.map((answer) => (
                   <div key={answer.prompt}>

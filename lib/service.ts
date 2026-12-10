@@ -26,10 +26,10 @@ export type FormQuestion = {
 
 export type ThankYouBlock =
   | { kind: "text"; text: string }
-  | { kind: "mention"; prompt: string }
+  | { kind: "mention"; prompt: string; questionId: string }
   | { kind: "break" };
 
-export type SubmissionAnswer = { prompt: string; value: string };
+export type SubmissionAnswer = { questionId: string; prompt: string; value: string };
 
 export type FormSubmission = {
   id: string;
@@ -78,29 +78,41 @@ export function readForm(formId: string) {
   const thankYou = (
     getDb()
       .prepare(
-        `SELECT b.kind, b.text, q.prompt
+        `SELECT b.kind, b.text, b.question_id, q.prompt
          FROM thank_you_block b
          LEFT JOIN question q ON q.id = b.question_id
          WHERE b.form_id = ?
          ORDER BY b.position`,
       )
-      .all(formId) as { kind: "text" | "mention" | "break"; text: string | null; prompt: string | null }[]
+      .all(formId) as {
+      kind: "text" | "mention" | "break";
+      text: string | null;
+      question_id: string | null;
+      prompt: string | null;
+    }[]
   ).map((block): ThankYouBlock => {
-    if (block.kind === "mention") return { kind: "mention", prompt: block.prompt ?? "" };
+    if (block.kind === "mention")
+      return { kind: "mention", prompt: block.prompt ?? "", questionId: block.question_id ?? "" };
     if (block.kind === "break") return { kind: "break" };
     return { kind: "text", text: block.text ?? "" };
   });
 
   const submissionRows = getDb()
     .prepare(
-      `SELECT s.id, s.created_at, q.prompt, a.value
+      `SELECT s.id, s.created_at, q.id AS question_id, q.prompt, a.value
        FROM submission s
        JOIN answer a ON a.submission_id = s.id
        JOIN question q ON q.id = a.question_id
        WHERE s.form_id = ?
-       ORDER BY s.created_at DESC, q.position`,
+       ORDER BY s.created_at DESC, s.rowid DESC, q.position`,
     )
-    .all(formId) as { id: string; created_at: string; prompt: string; value: string }[];
+    .all(formId) as {
+    id: string;
+    created_at: string;
+    question_id: string;
+    prompt: string;
+    value: string;
+  }[];
 
   const submissions: FormSubmission[] = [];
   for (const row of submissionRows) {
@@ -109,7 +121,7 @@ export function readForm(formId: string) {
       submission = { id: row.id, createdAt: row.created_at, answers: [] };
       submissions.push(submission);
     }
-    submission.answers.push({ prompt: row.prompt, value: row.value });
+    submission.answers.push({ questionId: row.question_id, prompt: row.prompt, value: row.value });
   }
 
   return { id: form.id, title: form.title, questions, thankYou, submissions };
@@ -119,6 +131,107 @@ export function listForms() {
   return getDb()
     .prepare("SELECT id, title FROM form ORDER BY title COLLATE NOCASE")
     .all() as { id: string; title: string }[];
+}
+
+export type SubmissionRefusal = {
+  questionId: string;
+  prompt: string;
+  reason: "required" | "email" | "choice" | "no_questions";
+};
+
+export type SubmissionOutcome =
+  | { ok: true; submissionId: string }
+  | { ok: false; refusals: SubmissionRefusal[] };
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function submitSubmission(
+  formId: string,
+  values: Map<string, string[]>,
+): SubmissionOutcome | null {
+  const form = readForm(formId);
+  if (!form) return null;
+
+  if (form.questions.length === 0) {
+    return { ok: false, refusals: [{ questionId: "", prompt: "", reason: "no_questions" }] };
+  }
+
+  const refusals: SubmissionRefusal[] = [];
+  const answers: { questionId: string; value: string }[] = [];
+
+  for (const question of form.questions) {
+    const supplied = values.get(question.id) ?? [];
+    if (question.kind === "single_choice") {
+      const chosen = supplied.filter((value) => value.trim() !== "");
+      if (chosen.length > 1 || (chosen.length === 1 && !question.options.includes(chosen[0] ?? ""))) {
+        refusals.push({ questionId: question.id, prompt: question.prompt, reason: "choice" });
+      } else if (chosen.length === 0 && question.required) {
+        refusals.push({ questionId: question.id, prompt: question.prompt, reason: "required" });
+      }
+      answers.push({ questionId: question.id, value: chosen[0] ?? "" });
+      continue;
+    }
+
+    const value = (supplied[0] ?? "").trim();
+    if (question.required && value === "") {
+      refusals.push({ questionId: question.id, prompt: question.prompt, reason: "required" });
+    } else if (question.kind === "email" && value !== "" && !emailPattern.test(value)) {
+      refusals.push({ questionId: question.id, prompt: question.prompt, reason: "email" });
+    }
+    answers.push({ questionId: question.id, value });
+  }
+
+  if (refusals.length > 0) return { ok: false, refusals };
+
+  const db = getDb();
+  const submissionId = `sub-${crypto.randomUUID()}`;
+  db.exec("BEGIN");
+  try {
+    db.prepare("INSERT INTO submission (id, form_id, created_at) VALUES (?, ?, ?)").run(
+      submissionId,
+      formId,
+      new Date().toISOString(),
+    );
+    const insertAnswer = db.prepare(
+      "INSERT INTO answer (id, submission_id, question_id, value) VALUES (?, ?, ?, ?)",
+    );
+    for (const answer of answers) {
+      insertAnswer.run(`a-${crypto.randomUUID()}`, submissionId, answer.questionId, answer.value);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+
+  return { ok: true, submissionId };
+}
+
+export function readSubmission(formId: string, submissionId: string) {
+  const form = readForm(formId);
+  if (!form) return null;
+  const submission = form.submissions.find((item) => item.id === submissionId);
+  if (!submission) return null;
+  return { form, submission };
+}
+
+export function deleteSubmission(formId: string, submissionId: string) {
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id FROM submission WHERE id = ? AND form_id = ?")
+    .get(submissionId, formId) as { id: string } | undefined;
+  if (!existing) return false;
+
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM answer WHERE submission_id = ?").run(submissionId);
+    db.prepare("DELETE FROM submission WHERE id = ?").run(submissionId);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return true;
 }
 
 export async function currentAccount() {
