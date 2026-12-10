@@ -90,8 +90,11 @@ export default async function PublicFormPage({
                             <input
                               type="radio"
                               name={question.id}
-                              value={option.label}
-                              defaultChecked={typedValue(question.id) === option.label}
+                              value={option.id}
+                              defaultChecked={
+                                typedValue(question.id) === option.id ||
+                                typedValue(question.id) === option.label
+                              }
                             />
                             {option.label}
                           </label>

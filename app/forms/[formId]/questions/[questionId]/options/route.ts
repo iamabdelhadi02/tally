@@ -14,7 +14,7 @@ export async function POST(
   const { formId, questionId } = await params;
   if (!addOption(formId, questionId)) {
     return NextResponse.redirect(
-      redirectTo(request, `/forms/${formId}`, "?refused=options"),
+      redirectTo(request, `/forms/${formId}`, "?refused=question"),
       303,
     );
   }

@@ -14,7 +14,7 @@ export async function POST(
   const { formId, questionId, optionId } = await params;
   if (!removeOption(formId, questionId, optionId)) {
     return NextResponse.redirect(
-      redirectTo(request, `/forms/${formId}`, "?refused=options"),
+      redirectTo(request, `/forms/${formId}`, "?refused=min-options"),
       303,
     );
   }

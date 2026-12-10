@@ -21,7 +21,7 @@ export async function POST(
   );
   if (!saved) {
     return NextResponse.redirect(
-      redirectTo(request, `/forms/${formId}`, "?refused=option"),
+      redirectTo(request, `/forms/${formId}`, "?refused=option-label"),
       303,
     );
   }

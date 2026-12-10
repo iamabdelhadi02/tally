@@ -137,6 +137,10 @@ export function listForms() {
     .all() as { id: string; title: string }[];
 }
 
+// A Single choice keeps at least this many Options, while the Account
+// edits and when a Respondent submits (spec #1).
+export const minOptions = 2;
+
 export const addableKinds: QuestionKind[] = [
   "short_text",
   "long_text",
@@ -192,8 +196,9 @@ export function addQuestion(formId: string, kind: string): string | null {
     const insertOption = db.prepare(
       "INSERT INTO option (id, question_id, position, label) VALUES (?, ?, ?, ?)",
     );
-    insertOption.run(`o-${crypto.randomUUID()}`, id, 1, "Option 1");
-    insertOption.run(`o-${crypto.randomUUID()}`, id, 2, "Option 2");
+    for (let n = 1; n <= minOptions; n += 1) {
+      insertOption.run(`o-${crypto.randomUUID()}`, id, n, `Option ${n}`);
+    }
   }
   return id;
 }
@@ -259,15 +264,15 @@ export function moveQuestion(
   return true;
 }
 
-function readSingleChoice(formId: string, questionId: string) {
+function isSingleChoiceQuestion(formId: string, questionId: string): boolean {
   const row = getDb()
     .prepare("SELECT kind FROM question WHERE id = ? AND form_id = ?")
     .get(questionId, formId) as { kind: QuestionKind } | undefined;
-  return row?.kind === "single_choice" ? row : null;
+  return row?.kind === "single_choice";
 }
 
 export function addOption(formId: string, questionId: string): string | null {
-  if (!readSingleChoice(formId, questionId)) return null;
+  if (!isSingleChoiceQuestion(formId, questionId)) return null;
   const db = getDb();
   const rows = db
     .prepare("SELECT position, label FROM option WHERE question_id = ? ORDER BY position")
@@ -294,7 +299,7 @@ export function updateOptionLabel(
   label: string,
 ): boolean {
   const trimmed = nonBlank(label);
-  if (trimmed === null || !readSingleChoice(formId, questionId)) return false;
+  if (trimmed === null || !isSingleChoiceQuestion(formId, questionId)) return false;
   const result = getDb()
     .prepare("UPDATE option SET label = ? WHERE id = ? AND question_id = ?")
     .run(trimmed, optionId, questionId);
@@ -306,12 +311,12 @@ export function removeOption(
   questionId: string,
   optionId: string,
 ): boolean {
-  if (!readSingleChoice(formId, questionId)) return false;
+  if (!isSingleChoiceQuestion(formId, questionId)) return false;
   const db = getDb();
   const count = db
     .prepare("SELECT COUNT(*) AS n FROM option WHERE question_id = ?")
     .get(questionId) as { n: number };
-  if (count.n <= 2) return false;
+  if (count.n <= minOptions) return false;
   const result = db
     .prepare("DELETE FROM option WHERE id = ? AND question_id = ?")
     .run(optionId, questionId);
@@ -354,15 +359,20 @@ export function submitSubmission(
     const supplied = values.get(question.id) ?? [];
     if (question.kind === "single_choice") {
       const chosen = supplied.filter((value) => value.trim() !== "");
-      const labels = question.options.map((option) => option.label);
-      if (labels.length < 2) {
+      // The public form sends the Option's id; a label is also accepted
+      // so a directly posted label still resolves to that one Option.
+      const resolve = (value: string) =>
+        question.options.find((option) => option.id === value)?.label ??
+        (question.options.some((option) => option.label === value) ? value : null);
+      const resolved = chosen.length === 1 ? resolve(chosen[0] ?? "") : null;
+      if (question.options.length < minOptions) {
         refusals.push({ questionId: question.id, reason: "options" });
-      } else if (chosen.length > 1 || (chosen.length === 1 && !labels.includes(chosen[0] ?? ""))) {
+      } else if (chosen.length > 1 || (chosen.length === 1 && resolved === null)) {
         refusals.push({ questionId: question.id, reason: "choice" });
       } else if (chosen.length === 0 && question.required) {
         refusals.push({ questionId: question.id, reason: "required" });
       }
-      answers.push({ questionId: question.id, value: chosen[0] ?? "" });
+      answers.push({ questionId: question.id, value: resolved ?? "" });
       continue;
     }
 

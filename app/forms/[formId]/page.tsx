@@ -6,6 +6,7 @@ import { ThankYouBlocks } from "@/components/thank-you";
 import {
   addableKinds,
   currentAccount,
+  minOptions,
   readForm,
   type QuestionKind,
 } from "@/lib/service";
@@ -50,10 +51,14 @@ export default async function FormPage({
       {refused === "question" ? (
         <RefusalAlert message="That Question was not added." />
       ) : null}
-      {refused === "options" ? (
-        <RefusalAlert message="A Single choice needs at least two Options." />
+      {refused === "min-options" ? (
+        <RefusalAlert
+          message={`A Single choice needs at least ${minOptions} Options.`}
+        />
       ) : null}
-      {refused === "option" ? <RefusalAlert message="An Option needs a label." /> : null}
+      {refused === "option-label" ? (
+        <RefusalAlert message="An Option needs a label." />
+      ) : null}
       <section className="block" aria-labelledby="title-heading">
         <h2 id="title-heading">Title</h2>
         <form
@@ -127,26 +132,26 @@ export default async function FormPage({
                     {question.required ? "Mark not required" : "Mark required"}
                   </button>
                 </form>
-                <form method="post" action={`/forms/${form.id}/questions/${question.id}/move`}>
-                  <input type="hidden" name="direction" value="earlier" />
-                  <button
-                    className="btn-secondary"
-                    type="submit"
-                    disabled={index === 0}
+                {(["earlier", "later"] as const).map((direction) => (
+                  <form
+                    key={direction}
+                    method="post"
+                    action={`/forms/${form.id}/questions/${question.id}/move`}
                   >
-                    Move earlier
-                  </button>
-                </form>
-                <form method="post" action={`/forms/${form.id}/questions/${question.id}/move`}>
-                  <input type="hidden" name="direction" value="later" />
-                  <button
-                    className="btn-secondary"
-                    type="submit"
-                    disabled={index === form.questions.length - 1}
-                  >
-                    Move later
-                  </button>
-                </form>
+                    <input type="hidden" name="direction" value={direction} />
+                    <button
+                      className="btn-secondary"
+                      type="submit"
+                      disabled={
+                        direction === "earlier"
+                          ? index === 0
+                          : index === form.questions.length - 1
+                      }
+                    >
+                      Move {direction}
+                    </button>
+                  </form>
+                ))}
                 <form method="post" action={`/forms/${form.id}/questions/${question.id}/remove`}>
                   <button className="btn-secondary delete-button" type="submit">
                     Remove question

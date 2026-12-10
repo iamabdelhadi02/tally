@@ -554,7 +554,7 @@ test("the Account adds a Single choice, adds and removes Options but never below
   await expect(options).toHaveCount(2);
   await options.nth(1).getByRole("button", { name: "Remove option" }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "A Single choice needs at least two Options.",
+    "A Single choice needs at least 2 Options.",
   );
   await expect(options).toHaveCount(2);
   await expect(options.nth(0).getByLabel(/Option label/)).toHaveValue("Red");
@@ -609,6 +609,13 @@ test("the Account marks a Question required, moves Questions and removes one, an
     await items.nth(index).getByRole("button", { name: "Save prompt" }).click();
     await expect(items.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
   }
+
+  // Required is a flag on any Question: mark the Short text required,
+  // then not required again.
+  await items.nth(0).getByRole("button", { name: "Mark required" }).click();
+  await expect(items.nth(0).getByText("Required", { exact: true })).toBeVisible();
+  await items.nth(0).getByRole("button", { name: "Mark not required" }).click();
+  await expect(items.nth(0).getByText("Not required", { exact: true })).toBeVisible();
 
   // Move the last Question earlier twice, to the top of the Form.
   await items.nth(2).getByRole("button", { name: "Move earlier" }).click();
