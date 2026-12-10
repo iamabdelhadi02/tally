@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Wordmark } from "@/components/wordmark";
 import {
   readForm,
   type FormQuestion,
@@ -49,7 +50,8 @@ export default async function PublicFormPage({
   return (
     <main className="page">
       <div className="sheet">
-        <p className="wordmark">Tally</p>
+        <Wordmark />
+        <p className="document-kicker">Form</p>
         <h1>{form.title}</h1>
         {refusals.size > 0 ? (
           <p className="alert public-alert" role="alert">

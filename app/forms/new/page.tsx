@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Icon } from "@/components/icon";
 import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
 import { currentAccount } from "@/lib/service";
@@ -18,9 +19,11 @@ export default async function NewFormPage({
   return (
     <Shell>
       <Link className="back-link" href="/forms">
+        <Icon name="back" />
         Forms
       </Link>
-      <h1>Create a Form</h1>
+      <h1 className="pushed-title">Create a Form</h1>
+      <p className="lede list-lede">Name it first. Questions come after it is saved.</p>
       <form className="surface editor-form" method="post" action="/forms/create" noValidate>
         {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
         <label>

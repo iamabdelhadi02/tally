@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Wordmark } from "@/components/wordmark";
 import { ThankYouBlocks } from "@/components/thank-you";
 import { readSubmission } from "@/lib/service";
 
@@ -19,7 +20,8 @@ export default async function ThankYouPage({
   return (
     <main className="page">
       <div className="sheet">
-        <p className="wordmark">Tally</p>
+        <Wordmark />
+        <p className="document-kicker">Thank-you page</p>
         <h1>{form.title}</h1>
         <div className="thanks thanks-page">
           <ThankYouBlocks blocks={form.thankYou} answers={answers} />

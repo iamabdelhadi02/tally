@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Icon, type IconName } from "@/components/icon";
 import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
 import { ThankYouBlocks } from "@/components/thank-you";
@@ -18,6 +19,13 @@ const kindLabel: Record<QuestionKind, string> = {
   long_text: "Long text",
   single_choice: "Single choice",
   email: "Email",
+};
+
+const kindIcon: Record<QuestionKind, IconName> = {
+  short_text: "short",
+  long_text: "long",
+  single_choice: "choice",
+  email: "email",
 };
 
 function formatSubmitted(iso: string) {
@@ -41,67 +49,39 @@ export default async function FormPage({
   if (!form) notFound();
 
   return (
-    <Shell>
+    <Shell width="book">
+      <div className="book">
+      <div className="book-head">
       <Link className="back-link" href="/forms">
+        <Icon name="back" />
         Forms
       </Link>
-      <h1>{form.title}</h1>
-      {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
-      {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
-      {refused === "question" ? (
-        <RefusalAlert message="That Question was not added." />
-      ) : null}
-      {refused === "min-options" ? (
-        <RefusalAlert
-          message={`A Single choice needs at least ${minOptions} Options.`}
-        />
-      ) : null}
-      {refused === "option-label" ? (
-        <RefusalAlert message="An Option needs a label." />
-      ) : null}
-      {refused === "thank-you-text" ? (
-        <RefusalAlert message="A Thank-you page needs some text." />
-      ) : null}
-      {refused === "thank-you" ? (
-        <RefusalAlert message="That Thank-you page change was not saved." />
-      ) : null}
-      <section className="block" aria-labelledby="title-heading">
-        <h2 id="title-heading">Title</h2>
-        <form
-          className="surface editor-form"
-          method="post"
-          action={`/forms/${form.id}/update`}
-          noValidate
-        >
-          <label>
-            Form title
-            <input
-              className="field"
-              name="title"
-              type="text"
-              autoComplete="off"
-              defaultValue={form.title}
-            />
-          </label>
-          <button className="btn" type="submit">
-            Save Form
-          </button>
-        </form>
-      </section>
-      <section className="block" aria-labelledby="public-link-heading">
-        <h2 id="public-link-heading">Public link</h2>
-        <a className="public-link" href={`/f/${form.id}`}>
-          /f/{form.id}
-        </a>
-      </section>
+      <h1 className="pushed-title">{form.title}</h1>
+      </div>
+      <div className="book-document">
       <section className="block" aria-labelledby="questions-heading">
         <h2 id="questions-heading">Questions</h2>
+        {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
+        {refused === "question" ? (
+          <RefusalAlert message="That Question was not added." />
+        ) : null}
+        {refused === "min-options" ? (
+          <RefusalAlert
+            message={`A Single choice needs at least ${minOptions} Options.`}
+          />
+        ) : null}
+        {refused === "option-label" ? (
+          <RefusalAlert message="An Option needs a label." />
+        ) : null}
         <ol className="question-list" aria-label="Questions">
           {form.questions.map((question, index) => (
             <li className="question" key={question.id}>
               <div className="question-heading">
-                <p className="meta">
+                <p className="kind-chip">
+                  <Icon name={kindIcon[question.kind]} />
                   <span>{kindLabel[question.kind]}</span>
+                </p>
+                <p className="meta">
                   <span>{question.required ? "Required" : "Not required"}</span>
                 </p>
               </div>
@@ -120,7 +100,7 @@ export default async function FormPage({
                     defaultValue={question.prompt}
                   />
                 </label>
-                <button className="btn-secondary" type="submit">
+                <button className="btn-secondary btn-quiet" type="submit">
                   Save prompt
                 </button>
               </form>
@@ -134,7 +114,7 @@ export default async function FormPage({
                     name="required"
                     value={question.required ? "false" : "true"}
                   />
-                  <button className="btn-secondary" type="submit">
+                  <button className="btn-secondary btn-quiet" type="submit">
                     {question.required ? "Mark not required" : "Mark required"}
                   </button>
                 </form>
@@ -146,7 +126,7 @@ export default async function FormPage({
                   >
                     <input type="hidden" name="direction" value={direction} />
                     <button
-                      className="btn-secondary"
+                      className="btn-secondary btn-quiet"
                       type="submit"
                       disabled={
                         direction === "earlier"
@@ -154,12 +134,14 @@ export default async function FormPage({
                           : index === form.questions.length - 1
                       }
                     >
+                      <Icon name={direction === "earlier" ? "up" : "down"} />
                       Move {direction}
                     </button>
                   </form>
                 ))}
                 <form method="post" action={`/forms/${form.id}/questions/${question.id}/remove`}>
-                  <button className="btn-secondary delete-button" type="submit">
+                  <button className="btn-secondary btn-quiet delete-button" type="submit">
+                    <Icon name="trash" />
                     Remove question
                   </button>
                 </form>
@@ -185,7 +167,7 @@ export default async function FormPage({
                               defaultValue={option.label}
                             />
                           </label>
-                          <button className="btn-secondary" type="submit">
+                          <button className="btn-secondary btn-quiet" type="submit">
                             Save option
                           </button>
                         </form>
@@ -205,33 +187,79 @@ export default async function FormPage({
                     method="post"
                     action={`/forms/${form.id}/questions/${question.id}/options`}
                   >
-                    <button className="btn-secondary" type="submit">
+                    <button className="btn-secondary btn-quiet" type="submit">
                       Add Option
                     </button>
                   </form>
                 </>
               ) : (
                 <div
-                  className={question.kind === "long_text" ? "field field-long" : "field"}
+                  className={
+                    question.kind === "long_text"
+                      ? "field field-long answer-preview"
+                      : "field answer-preview"
+                  }
                   aria-hidden="true"
                 />
               )}
             </li>
           ))}
         </ol>
-        <div className="add-question-row" aria-label="Add a Question">
-          {addableKinds.map((kind) => (
-            <form key={kind} method="post" action={`/forms/${form.id}/questions`}>
-              <input type="hidden" name="kind" value={kind} />
-              <button className="btn-secondary" type="submit">
-                Add {kindLabel[kind]} question
-              </button>
-            </form>
-          ))}
-        </div>
       </section>
+      </div>
+      <aside className="book-side">
+      <section className="block" aria-labelledby="title-heading">
+        <h2 id="title-heading">Title</h2>
+        {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
+        <form
+          className="surface editor-form"
+          method="post"
+          action={`/forms/${form.id}/update`}
+          noValidate
+        >
+          <label>
+            Form title
+            <input
+              className="field"
+              name="title"
+              type="text"
+              autoComplete="off"
+              defaultValue={form.title}
+            />
+          </label>
+          <button className="btn" type="submit">
+            Save Form
+          </button>
+        </form>
+      </section>
+      <section className="block" aria-labelledby="public-link-heading">
+        <h2 id="public-link-heading">Public link</h2>
+        <a className="public-link" href={`/f/${form.id}`}>
+          <Icon name="link" />
+          /f/{form.id}
+        </a>
+      </section>
+      <div className="add-question-row" aria-label="Add a Question">
+        {addableKinds.map((kind) => (
+          <form key={kind} method="post" action={`/forms/${form.id}/questions`}>
+            <input type="hidden" name="kind" value={kind} />
+            <button className="btn-secondary add-kind" type="submit">
+              <Icon name={kindIcon[kind]} />
+              Add {kindLabel[kind]} question
+            </button>
+          </form>
+        ))}
+      </div>
+      </aside>
+      <div className="book-rest">
       <section className="block" aria-labelledby="thanks-heading">
         <h2 id="thanks-heading">Thank-you page</h2>
+        {refused === "thank-you-text" ? (
+          <RefusalAlert message="A Thank-you page needs some text." />
+        ) : null}
+        {refused === "thank-you" ? (
+          <RefusalAlert message="That Thank-you page change was not saved." />
+        ) : null}
         <div className="thanks">
           <ThankYouBlocks blocks={form.thankYou} />
         </div>
@@ -255,7 +283,7 @@ export default async function FormPage({
                         defaultValue={block.text}
                       />
                     </label>
-                    <button className="btn-secondary" type="submit">
+                    <button className="btn-secondary btn-quiet" type="submit">
                       Save text
                     </button>
                   </form>
@@ -270,7 +298,7 @@ export default async function FormPage({
                   method="post"
                   action={`/forms/${form.id}/thank-you/${block.id}/remove`}
                 >
-                  <button className="btn-secondary delete-button" type="submit">
+                  <button className="btn-secondary btn-quiet delete-button" type="submit">
                     Remove block
                   </button>
                 </form>
@@ -288,7 +316,7 @@ export default async function FormPage({
               Thank-you page text
               <input className="field" name="text" type="text" autoComplete="off" />
             </label>
-            <button className="btn-secondary" type="submit">
+            <button className="btn-secondary btn-quiet" type="submit">
               Add text to Thank-you page
             </button>
           </form>
@@ -302,7 +330,7 @@ export default async function FormPage({
                   action={`/forms/${form.id}/thank-you/mention`}
                 >
                   <input type="hidden" name="questionId" value={question.id} />
-                  <button className="btn-secondary" type="submit">
+                  <button className="btn-secondary btn-quiet" type="submit">
                     Mention {question.prompt}
                   </button>
                 </form>
@@ -314,12 +342,12 @@ export default async function FormPage({
           {form.thankYou.length > 0 ? (
             <div className="thanks-mentions">
               <form method="post" action={`/forms/${form.id}/thank-you/break`}>
-                <button className="btn-secondary" type="submit">
+                <button className="btn-secondary btn-quiet" type="submit">
                   Add line break to Thank-you page
                 </button>
               </form>
               <form method="post" action={`/forms/${form.id}/thank-you/remove-page`}>
-                <button className="btn-secondary delete-button" type="submit">
+                <button className="btn-secondary btn-quiet delete-button" type="submit">
                   Remove Thank-you page
                 </button>
               </form>
@@ -355,6 +383,8 @@ export default async function FormPage({
           ))}
         </ol>
       </section>
+      </div>
+      </div>
     </Shell>
   );
 }
