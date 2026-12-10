@@ -82,24 +82,23 @@ test("opening Contact us shows the Questions in order", async ({ page }) => {
 
   await expect(items.nth(2).getByText("Single choice", { exact: true })).toBeVisible();
   await expect(items.nth(2).getByText("Not required", { exact: true })).toBeVisible();
-  await expect(items.nth(2).getByRole("list", { name: "Options" }).getByRole("listitem")).toHaveText([
-    "A friend",
-    "Web search",
-    "Social media",
-  ]);
+  const seededOptions = items.nth(2).getByRole("list", { name: "Options" }).getByRole("listitem");
+  await expect(seededOptions).toHaveCount(3);
+  for (const [index, label] of ["A friend", "Web search", "Social media"].entries()) {
+    await expect(seededOptions.nth(index).getByLabel(/Option label/)).toHaveValue(label);
+  }
 
   await expect(items.nth(3).getByText("Email", { exact: true })).toBeVisible();
   await expect(items.nth(3).getByText("Required", { exact: true })).toBeVisible();
 
-  // Text and email prompts are editable in place on the same Form
-  // (issue #4); the Single choice prompt stays read-only until #5.
+  // Every prompt is editable in place on the same Form.
   await expect(items.nth(0).getByLabel(/Question prompt/)).toHaveValue("Your name");
   await expect(items.nth(1).getByLabel(/Question prompt/)).toHaveValue("Your message");
-  await expect(items.nth(2).getByText("How you heard about us", { exact: true })).toBeVisible();
-  await expect(items.nth(2).getByLabel(/Question prompt/)).toHaveCount(0);
+  await expect(items.nth(2).getByLabel(/Question prompt/)).toHaveValue("How you heard about us");
   await expect(items.nth(3).getByLabel(/Question prompt/)).toHaveValue("Your email");
   await expect(page.getByRole("button", { name: "Add Short text question" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Long text question" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Single choice question" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Email question" })).toBeVisible();
 });
 
@@ -401,8 +400,7 @@ test("the Account creates a Form with text and email Questions, edits it in plac
   await page.getByRole("button", { name: "Add Short text question" }).click();
   await page.getByRole("button", { name: "Add Long text question" }).click();
   await page.getByRole("button", { name: "Add Email question" }).click();
-  // Single choice Questions arrive in a later ticket.
-  await expect(page.getByRole("button", { name: /Add Single choice/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add Single choice question" })).toBeVisible();
 
   const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
   await expect(items).toHaveCount(3);
@@ -509,13 +507,193 @@ test("a Form with no Questions shows its title at the public link and refuses a 
   ).toHaveCount(0);
 });
 
+test("the Account adds a Single choice, adds and removes Options but never below two, with no other Option", async ({
+  page,
+}) => {
+  const title = `Choice form ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+
+  await page.getByRole("button", { name: "Add Single choice question" }).click();
+  const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await expect(items).toHaveCount(1);
+  await expect(items.first().getByText("Single choice", { exact: true })).toBeVisible();
+  await expect(items.first().getByText(/other/i)).toHaveCount(0);
+
+  // The prompt is editable, like every other Question.
+  await items.first().getByLabel(/Question prompt/).fill("Pick a colour");
+  await items.first().getByRole("button", { name: "Save prompt" }).click();
+  await expect(items.first().getByLabel(/Question prompt/)).toHaveValue("Pick a colour");
+
+  // A new Single choice starts usable with two Options.
+  const options = items.first().getByRole("list", { name: "Options" }).getByRole("listitem");
+  await expect(options).toHaveCount(2);
+
+  // Add an Option, then rename each one I wrote.
+  await items.first().getByRole("button", { name: "Add Option" }).click();
+  await expect(options).toHaveCount(3);
+  const labels = ["Red", "Blue", "Green"];
+  for (const [index, label] of labels.entries()) {
+    await options.nth(index).getByLabel(/Option label/).fill(label);
+    await options.nth(index).getByRole("button", { name: "Save option" }).click();
+    await expect(options.nth(index).getByLabel(/Option label/)).toHaveValue(label);
+  }
+
+  // An empty Option label is refused.
+  await options.nth(0).getByLabel(/Option label/).fill("   ");
+  await options.nth(0).getByRole("button", { name: "Save option" }).click();
+  await expect(page.getByRole("alert")).toContainText("An Option needs a label.");
+  await expect(options.nth(0).getByLabel(/Option label/)).toHaveValue("Red");
+
+  // Remove one Option, then a further removal below two is refused.
+  await options.nth(2).getByRole("button", { name: "Remove option" }).click();
+  await expect(options).toHaveCount(2);
+  await options.nth(1).getByRole("button", { name: "Remove option" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "A Single choice needs at least two Options.",
+  );
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(0).getByLabel(/Option label/)).toHaveValue("Red");
+  await expect(options.nth(1).getByLabel(/Option label/)).toHaveValue("Blue");
+
+  // The Respondent sees exactly those choice cards, no other, picks one.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await expect(page.locator("form").getByText(/^other$/i)).toHaveCount(0);
+  const card = page.locator("label.choice-card", { hasText: "Blue" });
+  const cardBox = await card.boundingBox();
+  expect(cardBox?.height).toBeGreaterThanOrEqual(56);
+  expect(await background(card)).toBe("rgb(255, 255, 255)");
+  await expect(page.locator("label.choice-card")).toHaveCount(2);
+  await page.getByLabel("Blue").check();
+  await expect(page.getByLabel("Blue")).toBeChecked();
+  await page.getByLabel("Red").check();
+  await expect(page.getByLabel("Red")).toBeChecked();
+  await expect(page.getByLabel("Blue")).not.toBeChecked();
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+
+  await signIn(page);
+  await page.getByRole("link", { name: title }).click();
+  const submissions = page.getByRole("list", { name: "Submissions" }).locator(":scope > li");
+  await expect(submissions).toHaveCount(1);
+  await expect(submissions.first()).toContainText("Pick a colour");
+  await expect(submissions.first()).toContainText("Red");
+  await submissions.first().getByRole("button", { name: "Delete" }).click();
+});
+
+test("the Account marks a Question required, moves Questions and removes one, and the Respondent sees that", async ({
+  page,
+}) => {
+  const title = `Reorder form ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+  await page.getByRole("button", { name: "Add Long text question" }).click();
+  await page.getByRole("button", { name: "Add Single choice question" }).click();
+
+  const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await expect(items).toHaveCount(3);
+  const prompts = ["First name", "A long message", "Favourite colour"];
+  for (const [index, prompt] of prompts.entries()) {
+    await items.nth(index).getByLabel(/Question prompt/).fill(prompt);
+    await items.nth(index).getByRole("button", { name: "Save prompt" }).click();
+    await expect(items.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
+  }
+
+  // Move the last Question earlier twice, to the top of the Form.
+  await items.nth(2).getByRole("button", { name: "Move earlier" }).click();
+  await expect(items.nth(1).getByLabel(/Question prompt/)).toHaveValue("Favourite colour");
+  await items.nth(1).getByRole("button", { name: "Move earlier" }).click();
+  await expect(items.nth(0).getByLabel(/Question prompt/)).toHaveValue("Favourite colour");
+  await expect(items.nth(0).getByRole("button", { name: "Move earlier" })).toBeDisabled();
+  await expect(items.nth(2).getByRole("button", { name: "Move later" })).toBeDisabled();
+
+  // Move it later once: order is now name, colour, message.
+  await items.nth(0).getByRole("button", { name: "Move later" }).click();
+  await expect(items.nth(0).getByLabel(/Question prompt/)).toHaveValue("First name");
+  await expect(items.nth(1).getByLabel(/Question prompt/)).toHaveValue("Favourite colour");
+  await expect(items.nth(2).getByLabel(/Question prompt/)).toHaveValue("A long message");
+
+  // Mark the Single choice required, however it is reached.
+  await items.nth(1).getByRole("button", { name: "Mark required" }).click();
+  await expect(items.nth(1).getByText("Required", { exact: true })).toBeVisible();
+  await expect(items.nth(1).getByRole("button", { name: "Mark not required" })).toBeVisible();
+
+  // Remove the Long text Question.
+  await items.nth(2).getByRole("button", { name: "Remove question" }).click();
+  await expect(items).toHaveCount(2);
+  await expect(page.getByLabel(/Question prompt/)).toHaveCount(2);
+
+  // The Respondent sees the new order, no removed Question, and is
+  // refused while the now-required Single choice is empty.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await expect(page.getByLabel(/A long message/)).toHaveCount(0);
+  await expect(page.getByLabel(/First name/)).toBeVisible();
+  await expect(page.getByLabel("Option 1")).toBeVisible();
+  const nameBox = await page.getByLabel(/First name/).boundingBox();
+  const colourBox = await page.getByLabel("Option 1").boundingBox();
+  expect(nameBox && colourBox && nameBox.y).toBeLessThan(colourBox?.y ?? 0);
+
+  await page.getByLabel(/First name/).fill("Ada");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByRole("alert")).toContainText("This Submission was not sent");
+  await expect(page.getByText("This question needs an answer.")).toBeVisible();
+
+  // Answering the Single choice lets the Submission through.
+  await page.getByLabel("Option 2").check();
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+
+  await signIn(page);
+  await page.getByRole("link", { name: title }).click();
+  const submissions = page.getByRole("list", { name: "Submissions" }).locator(":scope > li");
+  await expect(submissions).toHaveCount(1);
+  await expect(submissions.first()).toContainText("First name");
+  await expect(submissions.first()).toContainText("Ada");
+  await expect(submissions.first()).toContainText("Favourite colour");
+  await expect(submissions.first()).toContainText("Option 2");
+  await expect(submissions.first()).not.toContainText("A long message");
+
+  // Removing a Question that already has an answer removes it from the
+  // Form and from that Submission, and does not break the rest.
+  const questionsNow = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await expect(questionsNow.nth(0).getByLabel(/Question prompt/)).toHaveValue("First name");
+  await questionsNow.nth(0).getByRole("button", { name: "Remove question" }).click();
+  await expect(questionsNow).toHaveCount(1);
+  await expect(questionsNow.nth(0).getByLabel(/Question prompt/)).toHaveValue("Favourite colour");
+  await expect(submissions.first()).not.toContainText("Ada");
+  await expect(submissions.first()).toContainText("Option 2");
+  await submissions.first().getByRole("button", { name: "Delete" }).click();
+
+  // Required can be turned off again.
+  const reopened = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await reopened.nth(0).getByRole("button", { name: "Mark not required" }).click();
+  await expect(reopened.nth(0).getByText("Not required", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await expect(page.getByLabel(/First name/)).toHaveCount(0);
+  await expect(page.getByLabel("Option 1")).toBeVisible();
+});
+
 test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
   page,
 }) => {
   await signIn(page);
 
   const response = await page.request.post("/forms/contact-us/questions", {
-    data: "kind=single_choice",
+    data: "kind=not_a_question_kind",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
   });
   expect(response.url()).toContain("/forms/contact-us?refused=question");

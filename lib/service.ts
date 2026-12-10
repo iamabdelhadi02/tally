@@ -16,12 +16,14 @@ export function authenticate(email: string, password: string) {
 
 export type QuestionKind = "short_text" | "long_text" | "single_choice" | "email";
 
+export type FormOption = { id: string; label: string };
+
 export type FormQuestion = {
   id: string;
   prompt: string;
   kind: QuestionKind;
   required: boolean;
-  options: string[];
+  options: FormOption[];
 };
 
 export type ThankYouBlock =
@@ -45,7 +47,7 @@ export function readForm(formId: string) {
 
   const rows = getDb()
     .prepare(
-      `SELECT q.id, q.prompt, q.kind, q.required, o.label AS option_label
+      `SELECT q.id, q.prompt, q.kind, q.required, o.id AS option_id, o.label AS option_label
        FROM question q
        LEFT JOIN option o ON o.question_id = q.id
        WHERE q.form_id = ?
@@ -56,6 +58,7 @@ export function readForm(formId: string) {
     prompt: string;
     kind: QuestionKind;
     required: number;
+    option_id: string | null;
     option_label: string | null;
   }[];
 
@@ -72,7 +75,8 @@ export function readForm(formId: string) {
       };
       questions.push(question);
     }
-    if (row.option_label) question.options.push(row.option_label);
+    if (row.option_id && row.option_label !== null)
+      question.options.push({ id: row.option_id, label: row.option_label });
   }
 
   const thankYou = (
@@ -133,9 +137,12 @@ export function listForms() {
     .all() as { id: string; title: string }[];
 }
 
-// Issue #4: text and email Questions can be added; Single choice editing
-// arrives with its own ticket, so it is not accepted here.
-export const addableKinds: QuestionKind[] = ["short_text", "long_text", "email"];
+export const addableKinds: QuestionKind[] = [
+  "short_text",
+  "long_text",
+  "single_choice",
+  "email",
+];
 
 const defaultPrompts: Record<QuestionKind, string> = {
   short_text: "Short text question",
@@ -181,6 +188,13 @@ export function addQuestion(formId: string, kind: string): string | null {
   db.prepare(
     "INSERT INTO question (id, form_id, position, prompt, kind, required) VALUES (?, ?, ?, ?, ?, 0)",
   ).run(id, formId, next.position, defaultPrompts[questionKind], questionKind);
+  if (questionKind === "single_choice") {
+    const insertOption = db.prepare(
+      "INSERT INTO option (id, question_id, position, label) VALUES (?, ?, ?, ?)",
+    );
+    insertOption.run(`o-${crypto.randomUUID()}`, id, 1, "Option 1");
+    insertOption.run(`o-${crypto.randomUUID()}`, id, 2, "Option 2");
+  }
   return id;
 }
 
@@ -197,7 +211,119 @@ export function updateQuestionPrompt(
   return result.changes > 0;
 }
 
-export type SubmissionRefusalReason = "required" | "email" | "choice" | "no_questions";
+export function setQuestionRequired(
+  formId: string,
+  questionId: string,
+  required: boolean,
+): boolean {
+  const result = getDb()
+    .prepare("UPDATE question SET required = ? WHERE id = ? AND form_id = ?")
+    .run(required ? 1 : 0, questionId, formId);
+  return result.changes > 0;
+}
+
+export function removeQuestion(formId: string, questionId: string): boolean {
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id FROM question WHERE id = ? AND form_id = ?")
+    .get(questionId, formId) as { id: string } | undefined;
+  if (!existing) return false;
+  withTransaction(() => {
+    db.prepare("DELETE FROM answer WHERE question_id = ?").run(questionId);
+    db.prepare("DELETE FROM option WHERE question_id = ?").run(questionId);
+    db.prepare("DELETE FROM thank_you_block WHERE question_id = ?").run(questionId);
+    db.prepare("DELETE FROM question WHERE id = ?").run(questionId);
+  });
+  return true;
+}
+
+export function moveQuestion(
+  formId: string,
+  questionId: string,
+  direction: "earlier" | "later",
+): boolean {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT id, position FROM question WHERE form_id = ? ORDER BY position, rowid")
+    .all(formId) as { id: string; position: number }[];
+  const index = rows.findIndex((row) => row.id === questionId);
+  if (index < 0) return false;
+  const otherIndex = direction === "earlier" ? index - 1 : index + 1;
+  const current = rows[index];
+  const other = rows[otherIndex];
+  if (!current || !other) return false;
+  withTransaction(() => {
+    db.prepare("UPDATE question SET position = ? WHERE id = ?").run(other.position, current.id);
+    db.prepare("UPDATE question SET position = ? WHERE id = ?").run(current.position, other.id);
+  });
+  return true;
+}
+
+function readSingleChoice(formId: string, questionId: string) {
+  const row = getDb()
+    .prepare("SELECT kind FROM question WHERE id = ? AND form_id = ?")
+    .get(questionId, formId) as { kind: QuestionKind } | undefined;
+  return row?.kind === "single_choice" ? row : null;
+}
+
+export function addOption(formId: string, questionId: string): string | null {
+  if (!readSingleChoice(formId, questionId)) return null;
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT position, label FROM option WHERE question_id = ? ORDER BY position")
+    .all(questionId) as { position: number; label: string }[];
+  let n = rows.length + 1;
+  const labels = new Set(rows.map((row) => row.label));
+  while (labels.has(`Option ${n}`)) n += 1;
+  const label = `Option ${n}`;
+  const next = rows.reduce((max, row) => Math.max(max, row.position), 0) + 1;
+  const id = `o-${crypto.randomUUID()}`;
+  db.prepare("INSERT INTO option (id, question_id, position, label) VALUES (?, ?, ?, ?)").run(
+    id,
+    questionId,
+    next,
+    label,
+  );
+  return id;
+}
+
+export function updateOptionLabel(
+  formId: string,
+  questionId: string,
+  optionId: string,
+  label: string,
+): boolean {
+  const trimmed = nonBlank(label);
+  if (trimmed === null || !readSingleChoice(formId, questionId)) return false;
+  const result = getDb()
+    .prepare("UPDATE option SET label = ? WHERE id = ? AND question_id = ?")
+    .run(trimmed, optionId, questionId);
+  return result.changes > 0;
+}
+
+export function removeOption(
+  formId: string,
+  questionId: string,
+  optionId: string,
+): boolean {
+  if (!readSingleChoice(formId, questionId)) return false;
+  const db = getDb();
+  const count = db
+    .prepare("SELECT COUNT(*) AS n FROM option WHERE question_id = ?")
+    .get(questionId) as { n: number };
+  if (count.n <= 2) return false;
+  const result = db
+    .prepare("DELETE FROM option WHERE id = ? AND question_id = ?")
+    .run(optionId, questionId);
+  return result.changes > 0;
+}
+
+export type SubmissionRefusalReason =
+  | "required"
+  | "email"
+  | "choice"
+  | "options"
+  | "no_questions";
 
 export type SubmissionRefusal = {
   questionId: string;
@@ -228,7 +354,10 @@ export function submitSubmission(
     const supplied = values.get(question.id) ?? [];
     if (question.kind === "single_choice") {
       const chosen = supplied.filter((value) => value.trim() !== "");
-      if (chosen.length > 1 || (chosen.length === 1 && !question.options.includes(chosen[0] ?? ""))) {
+      const labels = question.options.map((option) => option.label);
+      if (labels.length < 2) {
+        refusals.push({ questionId: question.id, reason: "options" });
+      } else if (chosen.length > 1 || (chosen.length === 1 && !labels.includes(chosen[0] ?? ""))) {
         refusals.push({ questionId: question.id, reason: "choice" });
       } else if (chosen.length === 0 && question.required) {
         refusals.push({ questionId: question.id, reason: "required" });

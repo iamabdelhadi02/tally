@@ -11,6 +11,7 @@ const refusalText: Record<SubmissionRefusalReason, string> = {
   required: "This question needs an answer.",
   email: "This answer is not an email address.",
   choice: "Choose exactly one option.",
+  options: "This question needs at least two options before it can be sent.",
   no_questions: "This form has no questions, so it cannot be sent.",
 };
 
@@ -84,15 +85,15 @@ export default async function PublicFormPage({
                         ) : null}
                       </legend>
                       <div className="choice-list">
-                        {question.options.map((label) => (
-                          <label className="choice-card" key={label}>
+                        {question.options.map((option) => (
+                          <label className="choice-card" key={option.id}>
                             <input
                               type="radio"
                               name={question.id}
-                              value={label}
-                              defaultChecked={typedValue(question.id) === label}
+                              value={option.label}
+                              defaultChecked={typedValue(question.id) === option.label}
                             />
-                            {label}
+                            {option.label}
                           </label>
                         ))}
                       </div>

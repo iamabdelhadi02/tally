@@ -50,6 +50,10 @@ export default async function FormPage({
       {refused === "question" ? (
         <RefusalAlert message="That Question was not added." />
       ) : null}
+      {refused === "options" ? (
+        <RefusalAlert message="A Single choice needs at least two Options." />
+      ) : null}
+      {refused === "option" ? <RefusalAlert message="An Option needs a label." /> : null}
       <section className="block" aria-labelledby="title-heading">
         <h2 id="title-heading">Title</h2>
         <form
@@ -82,7 +86,7 @@ export default async function FormPage({
       <section className="block" aria-labelledby="questions-heading">
         <h2 id="questions-heading">Questions</h2>
         <ol className="question-list" aria-label="Questions">
-          {form.questions.map((question) => (
+          {form.questions.map((question, index) => (
             <li className="question" key={question.id}>
               <div className="question-heading">
                 <p className="meta">
@@ -90,38 +94,111 @@ export default async function FormPage({
                   <span>{question.required ? "Required" : "Not required"}</span>
                 </p>
               </div>
-              {question.kind === "single_choice" ? (
-                <h3>{question.prompt}</h3>
-              ) : (
+              <form
+                className="prompt-form"
+                method="post"
+                action={`/forms/${form.id}/questions/${question.id}/prompt`}
+              >
+                <label>
+                  Question prompt
+                  <input
+                    className="field"
+                    name="prompt"
+                    type="text"
+                    autoComplete="off"
+                    defaultValue={question.prompt}
+                  />
+                </label>
+                <button className="btn-secondary" type="submit">
+                  Save prompt
+                </button>
+              </form>
+              <div className="question-controls">
                 <form
-                  className="prompt-form"
                   method="post"
-                  action={`/forms/${form.id}/questions/${question.id}/prompt`}
+                  action={`/forms/${form.id}/questions/${question.id}/required`}
                 >
-                  <label>
-                    Question prompt
-                    <input
-                      className="field"
-                      name="prompt"
-                      type="text"
-                      autoComplete="off"
-                      defaultValue={question.prompt}
-                    />
-                  </label>
+                  <input
+                    type="hidden"
+                    name="required"
+                    value={question.required ? "false" : "true"}
+                  />
                   <button className="btn-secondary" type="submit">
-                    Save prompt
+                    {question.required ? "Mark not required" : "Mark required"}
                   </button>
                 </form>
-              )}
+                <form method="post" action={`/forms/${form.id}/questions/${question.id}/move`}>
+                  <input type="hidden" name="direction" value="earlier" />
+                  <button
+                    className="btn-secondary"
+                    type="submit"
+                    disabled={index === 0}
+                  >
+                    Move earlier
+                  </button>
+                </form>
+                <form method="post" action={`/forms/${form.id}/questions/${question.id}/move`}>
+                  <input type="hidden" name="direction" value="later" />
+                  <button
+                    className="btn-secondary"
+                    type="submit"
+                    disabled={index === form.questions.length - 1}
+                  >
+                    Move later
+                  </button>
+                </form>
+                <form method="post" action={`/forms/${form.id}/questions/${question.id}/remove`}>
+                  <button className="btn-secondary delete-button" type="submit">
+                    Remove question
+                  </button>
+                </form>
+              </div>
               {question.kind === "single_choice" ? (
-                <ul className="choice-list" aria-label="Options">
-                  {question.options.map((label) => (
-                    <li className="choice-card" key={label}>
-                      <span className="choice-mark" aria-hidden="true" />
-                      {label}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="choice-list" aria-label="Options">
+                    {question.options.map((option) => (
+                      <li className="choice-card option-row" key={option.id}>
+                        <span className="choice-mark" aria-hidden="true" />
+                        <form
+                          className="option-form"
+                          method="post"
+                          action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/label`}
+                        >
+                          <label>
+                            Option label
+                            <input
+                              className="field"
+                              name="label"
+                              type="text"
+                              autoComplete="off"
+                              defaultValue={option.label}
+                            />
+                          </label>
+                          <button className="btn-secondary" type="submit">
+                            Save option
+                          </button>
+                        </form>
+                        <form
+                          method="post"
+                          action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/remove`}
+                        >
+                          <button className="text-button delete-button" type="submit">
+                            Remove option
+                          </button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                  <form
+                    className="add-option-row"
+                    method="post"
+                    action={`/forms/${form.id}/questions/${question.id}/options`}
+                  >
+                    <button className="btn-secondary" type="submit">
+                      Add Option
+                    </button>
+                  </form>
+                </>
               ) : (
                 <div
                   className={question.kind === "long_text" ? "field field-long" : "field"}

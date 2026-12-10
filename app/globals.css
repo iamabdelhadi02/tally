@@ -495,3 +495,46 @@ textarea {
   gap: 12px;
   margin-top: 16px;
 }
+
+.question-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.option-row {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.option-form {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.option-form label {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.option-form .field {
+  margin-top: 0;
+}
+
+.add-option-row {
+  margin-top: 16px;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
