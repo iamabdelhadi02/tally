@@ -2,23 +2,26 @@
  * **Which model each role runs, and how hard it thinks** — one table, because
  * it is one decision (the owner's ruling, 2026-12-10).
  *
- * Every role the Sandcastle runs is on the **same model at the same effort**:
- * Muse Ember 1.1 Free (`opencode-go/muse-ember-1.1-free`) at `max`.
+ * Every role the Sandcastle runs is on the **same model** — Muse Ember 1.1
+ * Free (`opencode-go/muse-ember-1.1-free`) — and what differs is the effort
+ * (the owner's ruling, 2026-12-10, revised the same day): the builder and
+ * the walker run at `medium` (the model's default effort), the reviewers at
+ * `max`, and the merger stays at `max`.
  *
  * | Role | Model | Effort |
  * | --- | --- | --- |
- * | implementer | `opencode-go/muse-ember-1.1-free` | `max` |
+ * | implementer | `opencode-go/muse-ember-1.1-free` | `medium` |
  * | reviewer (both code-review sub-agents) | `opencode-go/muse-ember-1.1-free` | `max` |
  * | merger (a sub-agent merging or resolving a merge) | `opencode-go/muse-ember-1.1-free` | `max` |
- * | walker (the browser walk sub-agent) | `opencode-go/muse-ember-1.1-free` | `max` |
+ * | walker (the browser walk sub-agent) | `opencode-go/muse-ember-1.1-free` | `medium` |
  *
  * **The effort is written the way the CLI documents it.** `opencode run`'s own
- * help states the model as `provider/model#variant` (`--model`), and the
- * variants this provider offers are `low`, `high` and `max`; so a role's model
- * string is `provider/model#effort`, not a separate flag. A model string that
- * already carries a `#variant` is taken as written — an override means what
- * it says. Verified on this machine (2026-12-10): the bare name and `#max`
- * both run.
+ * help states the model as `provider/model#variant` (`--model`), and this
+ * model takes the variants `low`, `medium`, `high` and `max`; so a role's
+ * model string is `provider/model#effort`, not a separate flag. A model
+ * string that already carries a `#variant` is taken as written — an
+ * override means what it says. Verified on this machine (2026-12-10): the
+ * bare name, `#medium` and `#max` all run.
  *
  * **Overrides, and what they are for.** `SANDCASTLE_MODEL` replaces the model
  * for **every** role; `SANDCASTLE_EFFORT` replaces the effort for every role.
@@ -37,10 +40,10 @@ export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** The effort each role reasons at — the table in this file's header. */
 const EFFORT: Readonly<Record<Role, Effort>> = {
-  implementer: "max",
+  implementer: "medium",
   reviewer: "max",
   merger: "max",
-  walker: "max",
+  walker: "medium",
 };
 
 /** An environment answer, or `undefined` — empty is not an override. */
@@ -58,7 +61,7 @@ export function modelFor(role: Role): string {
   );
 }
 
-/** The effort a role reasons at — `low`, `high` or `max` (an override may name others; `variantOf` maps them). */
+/** The effort a role reasons at — `medium` or `max` by default (an override may name others; `variantOf` maps them). */
 export function effortFor(role: Role): string {
   return (
     env(`SANDCASTLE_VARIANT_${role.toUpperCase()}`) ??
@@ -68,16 +71,18 @@ export function effortFor(role: Role): string {
 }
 
 /**
- * OpenCode models with variants take `low`, `high` or `max`; the default
- * passes bare. A model that already names its variant needs none.
+ * This model takes the variants `low`, `medium`, `high` and `max`, passed
+ * through as written; `xhigh` maps onto `max`, and an unknown effort falls
+ * back to `high` rather than naming a variant the CLI may refuse. A model
+ * that already names its variant needs none.
  */
 export const variantOf = (
   model: string,
   effort: string,
-): "low" | "high" | "max" | undefined => {
+): "low" | "medium" | "high" | "max" | undefined => {
   if (model.includes("#")) return undefined;
-  return effort === "low"
-    ? "low"
+  return effort === "low" || effort === "medium" || effort === "high"
+    ? effort
     : effort === "xhigh" || effort === "max"
       ? "max"
       : "high";

@@ -29,20 +29,28 @@ const withEnv = (overrides: Record<string, string>, fn: () => void) => {
   }
 };
 
-test("every role runs Muse Ember at max by default", () => {
+/** The owner's table: builder and walker at medium, reviewers and merger at max. */
+const DEFAULT_EFFORT: Record<Role, string> = {
+  implementer: "medium",
+  reviewer: "max",
+  merger: "max",
+  walker: "medium",
+};
+
+test("every role runs Muse Ember by default, builder and walker at medium, reviewers at max", () => {
   assert.equal(FLEET_MODEL, "opencode-go/muse-ember-1.1-free");
   for (const role of ROLES) {
     assert.equal(modelFor(role), "opencode-go/muse-ember-1.1-free", role);
-    assert.equal(effortFor(role), "max", role);
+    assert.equal(effortFor(role), DEFAULT_EFFORT[role], role);
     assert.equal(
       modelSpecFor(role),
-      "opencode-go/muse-ember-1.1-free#max",
+      `opencode-go/muse-ember-1.1-free#${DEFAULT_EFFORT[role]}`,
       role,
     );
   }
 });
 
-test("the sub-agents prompt.md names are the same model at max", () => {
+test("the sub-agents prompt.md names are the same model, reviewers at max, walker at medium", () => {
   const agents = subAgents();
   assert.deepEqual(agents, {
     REVIEW_MODEL: "opencode-go/muse-ember-1.1-free",
@@ -50,14 +58,18 @@ test("the sub-agents prompt.md names are the same model at max", () => {
     MERGE_MODEL: "opencode-go/muse-ember-1.1-free",
     MERGE_EFFORT: "max",
     WALK_MODEL: "opencode-go/muse-ember-1.1-free",
-    WALK_EFFORT: "max",
+    WALK_EFFORT: "medium",
   });
 });
 
-test("SANDCASTLE_MODEL replaces the model for every role", () => {
+test("SANDCASTLE_MODEL replaces the model for every role, keeping each role's effort", () => {
   withEnv({ SANDCASTLE_MODEL: "opencode-go/some-other-model" }, () => {
     for (const role of ROLES)
-      assert.equal(modelSpecFor(role), "opencode-go/some-other-model#max", role);
+      assert.equal(
+        modelSpecFor(role),
+        `opencode-go/some-other-model#${DEFAULT_EFFORT[role]}`,
+        role,
+      );
   });
 });
 
@@ -81,7 +93,7 @@ test("a per-role model or variant moves only that role", () => {
     () => {
       assert.equal(
         modelSpecFor("walker"),
-        "opencode-go/walk-model#max",
+        "opencode-go/walk-model#medium",
       );
       assert.equal(
         modelSpecFor("reviewer"),
@@ -89,7 +101,7 @@ test("a per-role model or variant moves only that role", () => {
       );
       assert.equal(
         modelSpecFor("implementer"),
-        "opencode-go/muse-ember-1.1-free#max",
+        "opencode-go/muse-ember-1.1-free#medium",
       );
       assert.equal(
         modelSpecFor("merger"),
@@ -115,7 +127,7 @@ test("a model that already names its variant is taken as written", () => {
 
 test("efforts map onto the variants this provider offers", () => {
   assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "low"), "low");
-  assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "medium"), "high");
+  assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "medium"), "medium");
   assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "high"), "high");
   assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "xhigh"), "max");
   assert.equal(variantOf("opencode-go/muse-ember-1.1-free", "max"), "max");

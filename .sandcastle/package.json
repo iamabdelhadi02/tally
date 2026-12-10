@@ -2,7 +2,7 @@
   "name": "tally-sandcastle",
   "private": true,
   "type": "module",
-  "description": "AFK Sandcastle runner for Tally: Muse Ember at max for every role (implementer, reviewers, merger, walker). Tooling only; the app gets the repo root's own package.json.",
+  "description": "AFK Sandcastle runner for Tally: Muse Ember for every role — implementer and walker at medium, reviewers and merger at max. Tooling only; the app gets the repo root's own package.json.",
   "scripts": {
     "sandcastle": "tsx main.mts",
     "sandcastle:test": "tsx --test *.test.mts"

@@ -22,9 +22,9 @@ import {
 
 /**
  * Works Tally's GitHub issue queue with AFK agents, one ticket at a time, on
- * this Mac, with no container. Every role — implementer, the two reviewers,
- * the merger, and the browser walker — runs on Muse Ember 1.1 Free at
- * `max` effort (models.mts). See README.md beside this file.
+ * this Mac, with no container. Every role runs on Muse Ember 1.1 Free: the
+ * implementer and the browser walker at `medium` effort, the two reviewers
+ * and the merger at `max` (models.mts). See README.md beside this file.
  *
  *   npm --prefix .sandcastle run sandcastle -- --list      the queue, and what each ticket waits on
  *   npm --prefix .sandcastle run sandcastle                every ready ticket, until none is left

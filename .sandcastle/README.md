@@ -29,21 +29,21 @@ Logs go to `.sandcastle/logs/`; the runner prints the live one's path. What the 
 
 ## Model and effort
 
-**Every role runs on the same model at the same effort** (the owner's ruling, 2026-12-10; `models.mts` is the one table):
+**Every role runs on the same model; the effort differs by role** (the owner's ruling, 2026-12-10; `models.mts` is the one table): the builder and the walker run at `medium` — the model's default effort — the reviewers at `max`, and the merger at `max`.
 
 | Role | Model | Effort |
 | --- | --- | --- |
-| implementer | `opencode-go/muse-ember-1.1-free` | `max` |
+| implementer | `opencode-go/muse-ember-1.1-free` | `medium` |
 | reviewer (both code-review sub-agents) | `opencode-go/muse-ember-1.1-free` | `max` |
 | merger (a sub-agent merging or resolving a merge) | `opencode-go/muse-ember-1.1-free` | `max` |
-| walker (the browser walk sub-agent) | `opencode-go/muse-ember-1.1-free` | `max` |
+| walker (the browser walk sub-agent) | `opencode-go/muse-ember-1.1-free` | `medium` |
 
-The effort rides on the model string (`provider/model#variant`), the form `opencode run --model` documents; all four roles therefore run as `opencode-go/muse-ember-1.1-free#max`. The banner `--list` prints is read from the same table.
+The effort rides on the model string (`provider/model#variant`), the form `opencode run --model` documents; the implementer and walker therefore run as `opencode-go/muse-ember-1.1-free#medium`, the reviewers and merger as `opencode-go/muse-ember-1.1-free#max`. The banner `--list` prints is read from the same table.
 
 Overrides, for the day a model stops mid-run:
 
 - `--model <name>` / `SANDCASTLE_MODEL`: replaces the model for every role.
-- `--effort <level>` / `SANDCASTLE_EFFORT`: replaces the effort for every role (`low`, `medium`, `high`, `xhigh`, `max`; the provider's variants are `low`, `high`, `max`, and the table maps the rest).
+- `--effort <level>` / `SANDCASTLE_EFFORT`: replaces the effort for every role (`low`, `medium`, `high`, `xhigh`, `max`; this model's variants are `low`, `medium`, `high`, `max`, and `xhigh` maps onto `max`).
 - `SANDCASTLE_MODEL_<ROLE>` / `SANDCASTLE_VARIANT_<ROLE>` (`IMPLEMENTER`, `REVIEWER`, `MERGER`, `WALKER`): moves one role without touching the rest, and wins over the all-roles names.
 
 A model string that already carries a `#variant` is taken as written.
