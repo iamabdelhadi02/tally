@@ -9,7 +9,7 @@ export function ThankYouBlocks({
   // Account's own view) a mention shows the Question's prompt.
   answers?: Map<string, string>;
 }) {
-  if (blocks.length === 0) {
+  if (!blocks.some((block) => block.kind !== "break")) {
     return <p className="thanks-line">Thanks, your response has been sent.</p>;
   }
 

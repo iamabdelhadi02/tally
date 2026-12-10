@@ -789,6 +789,43 @@ test("a new Form has no Thank-you page until the Account writes one mentioning a
   await expect(page.getByText("Hi Ada, thanks!")).toHaveCount(0);
 });
 
+test("removing the last words of a Thank-you page brings back the fixed sentence, not blank lines", async ({
+  page,
+}) => {
+  const title = `Break-only thanks ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+
+  const thanks = page.getByRole("region", { name: "Thank-you page" });
+  await thanks.getByLabel("Thank-you page text").fill("Only words");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await thanks.getByRole("button", { name: "Add line break to Thank-you page" }).click();
+  await thanks.getByLabel("Thank-you page text").fill("Second line");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await expect(thanks).toContainText("Only words");
+  await expect(thanks).toContainText("Second line");
+
+  // Remove both text blocks, leaving only the line break behind.
+  const blocks = thanks.getByRole("list", { name: "Thank-you page blocks" }).locator(":scope > li");
+  await expect(blocks).toHaveCount(3);
+  await blocks.nth(2).getByRole("button", { name: "Remove block" }).click();
+  await blocks.nth(0).getByRole("button", { name: "Remove block" }).click();
+
+  // No words left means no Thank-you page: the fixed sentence again.
+  await expect(thanks).toContainText("Thanks, your response has been sent.");
+  await expect(blocks).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await page.getByLabel(/Short text question/).fill("Ada");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+});
+
 test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
   page,
 }) => {

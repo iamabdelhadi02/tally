@@ -187,10 +187,7 @@ export function addQuestion(formId: string, kind: string): string | null {
   if (!(addableKinds as string[]).includes(kind)) return null;
   const questionKind = kind as QuestionKind;
   const db = getDb();
-  const form = db.prepare("SELECT id FROM form WHERE id = ?").get(formId) as
-    | { id: string }
-    | undefined;
-  if (!form) return null;
+  if (!formExists(formId)) return null;
   const next = db
     .prepare("SELECT COALESCE(MAX(position), 0) + 1 AS position FROM question WHERE form_id = ?")
     .get(formId) as { position: number };
@@ -350,18 +347,27 @@ function formExists(formId: string): boolean {
   return row !== undefined;
 }
 
-export function addThankYouText(formId: string, text: string): boolean {
-  if (text.trim() === "" || !formExists(formId)) return false;
+function insertThankYouBlock(
+  formId: string,
+  kind: "text" | "mention" | "break",
+  text: string | null,
+  questionId: string | null,
+) {
   getDb()
     .prepare(
-      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'text', ?, NULL)",
+      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId), text);
+    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId), kind, text, questionId);
+}
+
+export function addThankYouText(formId: string, text: string): boolean {
+  if (nonBlank(text) === null || !formExists(formId)) return false;
+  insertThankYouBlock(formId, "text", text, null);
   return true;
 }
 
 export function updateThankYouText(formId: string, blockId: string, text: string): boolean {
-  if (text.trim() === "") return false;
+  if (nonBlank(text) === null) return false;
   const result = getDb()
     .prepare("UPDATE thank_you_block SET text = ? WHERE id = ? AND form_id = ? AND kind = 'text'")
     .run(text, blockId, formId);
@@ -373,11 +379,7 @@ export function addThankYouMention(formId: string, questionId: string): boolean 
     .prepare("SELECT id FROM question WHERE id = ? AND form_id = ?")
     .get(questionId, formId) as { id: string } | undefined;
   if (!question) return false;
-  getDb()
-    .prepare(
-      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'mention', NULL, ?)",
-    )
-    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId), questionId);
+  insertThankYouBlock(formId, "mention", null, questionId);
   return true;
 }
 
@@ -387,19 +389,27 @@ export function addThankYouBreak(formId: string): boolean {
     .prepare("SELECT COUNT(*) AS n FROM thank_you_block WHERE form_id = ?")
     .get(formId) as { n: number };
   if (count.n === 0) return false;
-  getDb()
-    .prepare(
-      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'break', NULL, NULL)",
-    )
-    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId));
+  insertThankYouBlock(formId, "break", null, null);
   return true;
 }
 
 export function removeThankYouBlock(formId: string, blockId: string): boolean {
-  const result = getDb()
+  const db = getDb();
+  const result = db
     .prepare("DELETE FROM thank_you_block WHERE id = ? AND form_id = ?")
     .run(blockId, formId);
-  return result.changes > 0;
+  if (result.changes === 0) return false;
+  // A page left with only line breaks has no words: prune them so the
+  // Form goes back to having no Thank-you page (the fixed sentence).
+  const content = db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM thank_you_block WHERE form_id = ? AND kind IN ('text', 'mention')",
+    )
+    .get(formId) as { n: number };
+  if (content.n === 0) {
+    db.prepare("DELETE FROM thank_you_block WHERE form_id = ? AND kind = 'break'").run(formId);
+  }
+  return true;
 }
 
 export function removeThankYouPage(formId: string): boolean {

@@ -292,12 +292,16 @@ textarea {
   border-radius: 999px;
 }
 
-.thanks {
-  padding: 24px;
+.thanks,
+.thanks-block {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 20px;
   box-shadow: var(--shadow);
+}
+
+.thanks {
+  padding: 24px;
 }
 
 .thanks-line {
@@ -554,10 +558,6 @@ textarea {
   align-items: flex-end;
   gap: 12px;
   padding: 16px 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
 }
 
 .thanks-block-form {

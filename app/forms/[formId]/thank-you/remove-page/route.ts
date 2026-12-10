@@ -12,6 +12,12 @@ export async function POST(
     return NextResponse.redirect(redirectTo(request, "/"), 303);
   }
   const { formId } = await params;
-  removeThankYouPage(formId);
+  const removed = removeThankYouPage(formId);
+  if (!removed) {
+    return NextResponse.redirect(
+      redirectTo(request, `/forms/${formId}`, "?refused=thank-you"),
+      303,
+    );
+  }
   return NextResponse.redirect(redirectTo(request, `/forms/${formId}`), 303);
 }
