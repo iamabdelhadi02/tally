@@ -21,13 +21,13 @@ export function ThankYouBlocks({
 
   return lines.map((line, index) => (
     <p className="thanks-line" key={index}>
-      {line.map((block, blockIndex) =>
+      {line.map((block) =>
         block.kind === "mention" ? (
-          <span className="mention" key={blockIndex}>
+          <span className="mention" key={block.id}>
             {answers ? (answers.get(block.questionId) ?? "") : block.prompt}
           </span>
         ) : (
-          <span key={blockIndex}>{block.kind === "text" ? block.text : null}</span>
+          <span key={block.id}>{block.kind === "text" ? block.text : null}</span>
         ),
       )}
     </p>

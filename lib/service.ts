@@ -27,9 +27,9 @@ export type FormQuestion = {
 };
 
 export type ThankYouBlock =
-  | { kind: "text"; text: string }
-  | { kind: "mention"; prompt: string; questionId: string }
-  | { kind: "break" };
+  | { id: string; kind: "text"; text: string }
+  | { id: string; kind: "mention"; prompt: string; questionId: string }
+  | { id: string; kind: "break" };
 
 export type SubmissionAnswer = { questionId: string; prompt: string; value: string };
 
@@ -82,13 +82,14 @@ export function readForm(formId: string) {
   const thankYou = (
     getDb()
       .prepare(
-        `SELECT b.kind, b.text, b.question_id, q.prompt
+        `SELECT b.id, b.kind, b.text, b.question_id, q.prompt
          FROM thank_you_block b
          LEFT JOIN question q ON q.id = b.question_id
          WHERE b.form_id = ?
          ORDER BY b.position`,
       )
       .all(formId) as {
+      id: string;
       kind: "text" | "mention" | "break";
       text: string | null;
       question_id: string | null;
@@ -96,9 +97,14 @@ export function readForm(formId: string) {
     }[]
   ).map((block): ThankYouBlock => {
     if (block.kind === "mention")
-      return { kind: "mention", prompt: block.prompt ?? "", questionId: block.question_id ?? "" };
-    if (block.kind === "break") return { kind: "break" };
-    return { kind: "text", text: block.text ?? "" };
+      return {
+        id: block.id,
+        kind: "mention",
+        prompt: block.prompt ?? "",
+        questionId: block.question_id ?? "",
+      };
+    if (block.kind === "break") return { id: block.id, kind: "break" };
+    return { id: block.id, kind: "text", text: block.text ?? "" };
   });
 
   const submissionRows = getDb()
@@ -320,6 +326,86 @@ export function removeOption(
   const result = db
     .prepare("DELETE FROM option WHERE id = ? AND question_id = ?")
     .run(optionId, questionId);
+  return result.changes > 0;
+}
+
+// A Form has no Thank-you page until the Account adds its first block;
+// removing every block (or the page) brings the fixed sentence back.
+// Text is stored as written, not trimmed: a trailing space before a
+// mention is part of the sentence. A mention stores the Question's id,
+// so it follows renames and shows that Submission's answer (or blank).
+function nextThankYouPosition(formId: string): number {
+  const row = getDb()
+    .prepare(
+      "SELECT COALESCE(MAX(position), 0) + 1 AS position FROM thank_you_block WHERE form_id = ?",
+    )
+    .get(formId) as { position: number };
+  return row.position;
+}
+
+function formExists(formId: string): boolean {
+  const row = getDb().prepare("SELECT id FROM form WHERE id = ?").get(formId) as
+    | { id: string }
+    | undefined;
+  return row !== undefined;
+}
+
+export function addThankYouText(formId: string, text: string): boolean {
+  if (text.trim() === "" || !formExists(formId)) return false;
+  getDb()
+    .prepare(
+      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'text', ?, NULL)",
+    )
+    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId), text);
+  return true;
+}
+
+export function updateThankYouText(formId: string, blockId: string, text: string): boolean {
+  if (text.trim() === "") return false;
+  const result = getDb()
+    .prepare("UPDATE thank_you_block SET text = ? WHERE id = ? AND form_id = ? AND kind = 'text'")
+    .run(text, blockId, formId);
+  return result.changes > 0;
+}
+
+export function addThankYouMention(formId: string, questionId: string): boolean {
+  const question = getDb()
+    .prepare("SELECT id FROM question WHERE id = ? AND form_id = ?")
+    .get(questionId, formId) as { id: string } | undefined;
+  if (!question) return false;
+  getDb()
+    .prepare(
+      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'mention', NULL, ?)",
+    )
+    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId), questionId);
+  return true;
+}
+
+export function addThankYouBreak(formId: string): boolean {
+  if (!formExists(formId)) return false;
+  const count = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM thank_you_block WHERE form_id = ?")
+    .get(formId) as { n: number };
+  if (count.n === 0) return false;
+  getDb()
+    .prepare(
+      "INSERT INTO thank_you_block (id, form_id, position, kind, text, question_id) VALUES (?, ?, ?, 'break', NULL, NULL)",
+    )
+    .run(`ty-${crypto.randomUUID()}`, formId, nextThankYouPosition(formId));
+  return true;
+}
+
+export function removeThankYouBlock(formId: string, blockId: string): boolean {
+  const result = getDb()
+    .prepare("DELETE FROM thank_you_block WHERE id = ? AND form_id = ?")
+    .run(blockId, formId);
+  return result.changes > 0;
+}
+
+export function removeThankYouPage(formId: string): boolean {
+  const result = getDb()
+    .prepare("DELETE FROM thank_you_block WHERE form_id = ?")
+    .run(formId);
   return result.changes > 0;
 }
 

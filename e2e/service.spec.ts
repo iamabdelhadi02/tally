@@ -694,6 +694,101 @@ test("the Account marks a Question required, moves Questions and removes one, an
   await expect(page.getByLabel("Option 1")).toBeVisible();
 });
 
+test("a new Form has no Thank-you page until the Account writes one mentioning a Question, and blanks stay blank", async ({
+  page,
+}) => {
+  const title = `Thanks form ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+
+  // No Thank-you page yet: the editor shows only the fixed sentence.
+  const thanks = page.getByRole("region", { name: "Thank-you page" });
+  await expect(thanks).toContainText("Thanks, your response has been sent.");
+  await expect(thanks.getByRole("button", { name: "Remove Thank-you page" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+  const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await expect(items).toHaveCount(2);
+  await items.nth(0).getByLabel(/Question prompt/).fill("Nickname");
+  await items.nth(0).getByRole("button", { name: "Save prompt" }).click();
+  await items.nth(1).getByLabel(/Question prompt/).fill("Favourite colour");
+  await items.nth(1).getByRole("button", { name: "Save prompt" }).click();
+
+  // Blank Thank-you text is refused and adds nothing.
+  await thanks.getByLabel("Thank-you page text").fill("   ");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await expect(page.getByRole("alert")).toContainText("A Thank-you page needs some text.");
+  await expect(thanks).toContainText("Thanks, your response has been sent.");
+
+  // Write the page in order: text, a mention, text, a line break, text, a mention.
+  await thanks.getByLabel("Thank-you page text").fill("Hello ");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await expect(thanks.getByLabel("Thank-you text")).toHaveValue("Hello ");
+
+  await thanks.getByRole("button", { name: "Mention Nickname" }).click();
+  await thanks.getByLabel("Thank-you page text").fill(", thanks!");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await thanks.getByRole("button", { name: "Add line break to Thank-you page" }).click();
+  await thanks.getByLabel("Thank-you page text").fill("Your colour was: ");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+  await thanks.getByRole("button", { name: "Mention Favourite colour" }).click();
+  await thanks.getByLabel("Thank-you page text").fill(".");
+  await thanks.getByRole("button", { name: "Add text to Thank-you page" }).click();
+
+  await expect(thanks).toContainText("Hello Nickname, thanks!");
+  await expect(thanks).toContainText("Your colour was: Favourite colour.");
+
+  // A mention stores the Question, not its old words: renaming the
+  // Question changes what the mention reads in the editor.
+  await items.nth(0).getByLabel(/Question prompt/).fill("Your nickname");
+  await items.nth(0).getByRole("button", { name: "Save prompt" }).click();
+  await expect(thanks).toContainText("Hello Your nickname, thanks!");
+
+  // The text can be edited in place.
+  await thanks.getByLabel("Thank-you text").first().fill("Hi ");
+  await thanks.getByRole("button", { name: "Save text" }).first().click();
+  await expect(thanks).toContainText("Hi Your nickname, thanks!");
+
+  // As a Respondent with answers: only the Thank-you page, on this
+  // Service address, with the answers filled into the mentions.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await page.getByLabel(/Your nickname/).fill("Ada");
+  await page.getByLabel(/Favourite colour/).fill("Blue");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Hi Ada, thanks!")).toBeVisible();
+  await expect(page.getByText("Your colour was: Blue.")).toBeVisible();
+  await expect(page.getByLabel(/Your nickname/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toContain("/thanks/");
+  expect(new URL(page.url()).origin).toBe("http://127.0.0.1:3000");
+
+  // As a Respondent leaving both optional Questions blank: the mentions
+  // stay blank rather than inventing text.
+  await page.goto(publicHref ?? "/");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Hi , thanks!")).toBeVisible();
+  await expect(page.getByText("Your colour was: .")).toBeVisible();
+
+  // Removing the Thank-you page returns the Form to the fixed sentence.
+  await signIn(page);
+  await page.getByRole("link", { name: title }).click();
+  const thanksAgain = page.getByRole("region", { name: "Thank-you page" });
+  await thanksAgain.getByRole("button", { name: "Remove Thank-you page" }).click();
+  await expect(thanksAgain).toContainText("Thanks, your response has been sent.");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await page.getByLabel(/Your nickname/).fill("Ada");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Hi Ada, thanks!")).toHaveCount(0);
+});
+
 test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
   page,
 }) => {

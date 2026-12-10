@@ -59,6 +59,12 @@ export default async function FormPage({
       {refused === "option-label" ? (
         <RefusalAlert message="An Option needs a label." />
       ) : null}
+      {refused === "thank-you-text" ? (
+        <RefusalAlert message="A Thank-you page needs some text." />
+      ) : null}
+      {refused === "thank-you" ? (
+        <RefusalAlert message="That Thank-you page change was not saved." />
+      ) : null}
       <section className="block" aria-labelledby="title-heading">
         <h2 id="title-heading">Title</h2>
         <form
@@ -228,6 +234,97 @@ export default async function FormPage({
         <h2 id="thanks-heading">Thank-you page</h2>
         <div className="thanks">
           <ThankYouBlocks blocks={form.thankYou} />
+        </div>
+        {form.thankYou.length > 0 ? (
+          <ol className="thanks-blocks" aria-label="Thank-you page blocks">
+            {form.thankYou.map((block) => (
+              <li className="thanks-block" key={block.id}>
+                {block.kind === "text" ? (
+                  <form
+                    className="prompt-form thanks-block-form"
+                    method="post"
+                    action={`/forms/${form.id}/thank-you/text/${block.id}`}
+                  >
+                    <label>
+                      Thank-you text
+                      <input
+                        className="field"
+                        name="text"
+                        type="text"
+                        autoComplete="off"
+                        defaultValue={block.text}
+                      />
+                    </label>
+                    <button className="btn-secondary" type="submit">
+                      Save text
+                    </button>
+                  </form>
+                ) : block.kind === "mention" ? (
+                  <p className="thanks-block-note">
+                    Mention: <span className="mention">{block.prompt}</span>
+                  </p>
+                ) : (
+                  <p className="thanks-block-note">Line break</p>
+                )}
+                <form
+                  method="post"
+                  action={`/forms/${form.id}/thank-you/${block.id}/remove`}
+                >
+                  <button className="btn-secondary delete-button" type="submit">
+                    Remove block
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <div className="surface editor-form thanks-editor">
+          <form
+            className="prompt-form thanks-block-form"
+            method="post"
+            action={`/forms/${form.id}/thank-you/text`}
+          >
+            <label>
+              Thank-you page text
+              <input className="field" name="text" type="text" autoComplete="off" />
+            </label>
+            <button className="btn-secondary" type="submit">
+              Add text to Thank-you page
+            </button>
+          </form>
+          {form.questions.length > 0 ? (
+            <div className="thanks-mentions">
+              <span className="thanks-mentions-label">Mention a Question</span>
+              {form.questions.map((question) => (
+                <form
+                  key={question.id}
+                  method="post"
+                  action={`/forms/${form.id}/thank-you/mention`}
+                >
+                  <input type="hidden" name="questionId" value={question.id} />
+                  <button className="btn-secondary" type="submit">
+                    Mention {question.prompt}
+                  </button>
+                </form>
+              ))}
+            </div>
+          ) : (
+            <p className="thanks-block-note">Add a Question to mention it here.</p>
+          )}
+          {form.thankYou.length > 0 ? (
+            <div className="thanks-mentions">
+              <form method="post" action={`/forms/${form.id}/thank-you/break`}>
+                <button className="btn-secondary" type="submit">
+                  Add line break to Thank-you page
+                </button>
+              </form>
+              <form method="post" action={`/forms/${form.id}/thank-you/remove-page`}>
+                <button className="btn-secondary delete-button" type="submit">
+                  Remove Thank-you page
+                </button>
+              </form>
+            </div>
+          ) : null}
         </div>
       </section>
       <section className="block" aria-labelledby="submissions-heading">

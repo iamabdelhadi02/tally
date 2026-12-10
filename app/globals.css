@@ -538,3 +538,54 @@ textarea {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.thanks-blocks {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.thanks-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.thanks-block-form {
+  flex: 1 1 260px;
+  margin-top: 0;
+}
+
+.thanks-block-note {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.thanks-editor {
+  margin-top: 16px;
+}
+
+.thanks-editor .field {
+  margin-top: 0;
+}
+
+.thanks-mentions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.thanks-mentions-label {
+  font-size: 0.875rem;
+  font-weight: 560;
+}
