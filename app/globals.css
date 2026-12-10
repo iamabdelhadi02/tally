@@ -4,7 +4,7 @@
   --pearl: #f3eee6;
   --surface: #ffffff;
   --ink: #1c1917;
-  --muted: #746c64;
+  --muted: #6a6257;
   --line: #e6dfd4;
   --danger: #9f1239;
   --danger-bg: #fde8ee;
@@ -92,6 +92,12 @@ textarea {
 
 .sign-in {
   width: min(100%, 420px);
+}
+
+@media (min-width: 1024px) {
+  .sign-in-wordmark {
+    display: none;
+  }
 }
 
 .sign-in h1 {
@@ -340,6 +346,10 @@ textarea.field:focus-visible {
 }
 
 .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -430,7 +440,16 @@ textarea.field:focus-visible {
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: var(--shadow);
-  overflow: hidden;
+}
+
+@media (max-width: 1023.5px) {
+  .form-row:first-child {
+    border-radius: 16px 16px 0 0;
+  }
+
+  .form-row:last-child {
+    border-radius: 0 0 16px 16px;
+  }
 }
 
 .form-row {
@@ -496,6 +515,7 @@ textarea.field:focus-visible {
 .delete-form-link {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   padding: 8px 12px;
   color: var(--danger);
@@ -546,6 +566,7 @@ textarea.field:focus-visible {
 .back-link {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 4px;
   margin-bottom: 8px;
   color: var(--muted);
@@ -597,7 +618,6 @@ textarea.field:focus-visible {
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: var(--shadow);
-  overflow: hidden;
 }
 
 .submission {
@@ -607,8 +627,13 @@ textarea.field:focus-visible {
   box-shadow: none;
 }
 
+.submission:first-child {
+  border-radius: 16px 16px 0 0;
+}
+
 .submission:last-child {
   border-bottom: 0;
+  border-radius: 0 0 16px 16px;
 }
 
 .question-heading {
@@ -637,6 +662,11 @@ textarea.field:focus-visible {
 
 .field {
   margin-top: 16px;
+}
+
+/* Inside a label the flex gap already separates prompt from field. */
+.surface label .field {
+  margin-top: 0;
 }
 
 .field-long {
@@ -750,7 +780,11 @@ textarea.field:focus-visible {
 .choice-fieldset legend {
   font-size: 0.875rem;
   font-weight: 560;
-  margin-bottom: 8px;
+  margin-bottom: 0;
+}
+
+.choice-fieldset .choice-list {
+  margin-top: 8px;
 }
 
 .public-form .choice-card {
@@ -762,6 +796,10 @@ textarea.field:focus-visible {
   height: 18px;
   flex: none;
   accent-color: var(--ink);
+}
+
+.choice-card:has(input:focus-visible) {
+  border-color: var(--ink);
 }
 
 .field-error {
@@ -891,13 +929,13 @@ textarea.field:focus-visible {
 }
 
 .btn-quiet {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 12px;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .btn-quiet:hover {
@@ -914,7 +952,7 @@ textarea.field:focus-visible {
 .answer-preview {
   display: flex;
   align-items: center;
-  color: #b7afa4;
+  color: var(--muted);
   font-size: 0.9375rem;
 }
 

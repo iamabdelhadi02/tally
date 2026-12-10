@@ -105,8 +105,10 @@ export default async function PublicFormPage({
                     </fieldset>
                   ) : (
                     <label>
-                      {question.prompt}
-                      {question.required ? <span className="required-mark"> Required</span> : null}
+                      <span>
+                        {question.prompt}
+                        {question.required ? <span className="required-mark"> Required</span> : null}
+                      </span>
                       {question.kind === "long_text" ? (
                         <textarea
                           className="field field-long"

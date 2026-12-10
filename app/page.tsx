@@ -38,6 +38,9 @@ export default async function SignInPage({
       </section>
       <section className="sign-in-side">
         <div className="sign-in">
+          <div className="sign-in-wordmark">
+            <Wordmark />
+          </div>
           <h1>Sign in</h1>
           <p className="lede">Use the account you were sent.</p>
           <form className="surface" method="post" action="/sign-in">
