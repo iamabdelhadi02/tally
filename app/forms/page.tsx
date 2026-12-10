@@ -20,9 +20,20 @@ export default async function FormsPage() {
       </div>
       <ul className="form-list" aria-label="Form list">
         {forms.map((form) => (
-          <li key={form.id}>
-            <Link className="form-row" href={`/forms/${form.id}`}>
+          <li className="form-row" key={form.id}>
+            <Link
+              className="form-row-link"
+              id={`form-title-${form.id}`}
+              href={`/forms/${form.id}`}
+            >
               {form.title}
+            </Link>
+            <Link
+              className="delete-form-link"
+              href={`/forms/${form.id}/delete`}
+              aria-describedby={`form-title-${form.id}`}
+            >
+              Delete
             </Link>
           </li>
         ))}

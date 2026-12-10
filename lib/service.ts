@@ -174,6 +174,30 @@ export function createForm(title: string): string | null {
   return id;
 }
 
+// Deleting a Form removes everything that belongs to it — its Questions
+// (and their Options), its Submissions (and their answers), its
+// Thank-you page — so its public link stops opening anything.
+export function deleteForm(formId: string): boolean {
+  const db = getDb();
+  if (!formExists(formId)) return false;
+  let removed = false;
+  withTransaction(() => {
+    db.prepare(
+      `DELETE FROM answer
+       WHERE submission_id IN (SELECT id FROM submission WHERE form_id = ?)
+          OR question_id IN (SELECT id FROM question WHERE form_id = ?)`,
+    ).run(formId, formId);
+    db.prepare("DELETE FROM thank_you_block WHERE form_id = ?").run(formId);
+    db.prepare("DELETE FROM option WHERE question_id IN (SELECT id FROM question WHERE form_id = ?)").run(
+      formId,
+    );
+    db.prepare("DELETE FROM submission WHERE form_id = ?").run(formId);
+    db.prepare("DELETE FROM question WHERE form_id = ?").run(formId);
+    removed = db.prepare("DELETE FROM form WHERE id = ?").run(formId).changes > 0;
+  });
+  return removed;
+}
+
 export function updateFormTitle(formId: string, title: string): boolean {
   const trimmed = nonBlank(title);
   if (trimmed === null) return false;

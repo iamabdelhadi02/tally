@@ -191,6 +191,65 @@ textarea {
   border-color: #d4cdc2;
 }
 
+.form-row {
+  gap: 16px;
+}
+
+.form-row-link {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 560;
+}
+
+.delete-form-link {
+  color: var(--danger);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.delete-form-link:hover {
+  color: #881337;
+}
+
+.form-row-link:focus-visible,
+.delete-form-link:focus-visible,
+.confirm-cancel:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.btn-danger {
+  background: var(--danger);
+  padding: 0 24px;
+}
+
+.btn-danger:hover {
+  background: #881337;
+}
+
+.confirm-surface p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirm-cancel {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ink);
+}
+
 .back-link {
   display: inline-block;
   margin-bottom: 18px;

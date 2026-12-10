@@ -49,8 +49,8 @@ test("the Form list shows Contact us, with Create as the primary action", async 
   await signIn(page);
 
   const list = page.getByRole("list", { name: "Form list" });
-  // Forms created by later tests in this file persist (no delete-Form flow
-  // yet), so assert Contact us is there rather than an absolute count.
+  // Forms created by later tests in this file persist, so assert
+  // Contact us is there rather than an absolute count.
   await expect(list.getByRole("link", { name: "Contact us" })).toBeVisible();
   const create = page.getByRole("link", { name: "Create a Form" });
   await expect(create).toBeVisible();
@@ -824,6 +824,99 @@ test("removing the last words of a Thank-you page brings back the fixed sentence
   await page.getByLabel(/Short text question/).fill("Ada");
   await page.getByRole("button", { name: "Send Submission" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+});
+
+test("the Account confirms in the Form list and deletes a Form with its Questions, Submissions and public link", async ({
+  page,
+}) => {
+  const title = `Delete me ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+  const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await items.first().getByLabel(/Question prompt/).fill("Your nickname");
+  await items.first().getByRole("button", { name: "Save prompt" }).click();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+  expect(publicHref).toMatch(/^\/f\/form-/);
+  const formId = publicHref?.split("/").pop();
+
+  // A Respondent Submission exists on it, so deletion must remove that too.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(publicHref ?? "/");
+  await page.getByLabel(/Your nickname/).fill("Ada");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+
+  await signIn(page);
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  const listBefore = await page
+    .getByRole("list", { name: "Form list" })
+    .getByRole("listitem")
+    .count();
+
+  // A signed-out direct confirm deletes nothing.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.request.post(`/forms/${formId}/delete/confirm`, {
+    data: "",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  });
+  await signIn(page);
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+
+  // Delete from the Form list asks to confirm, in the rebuilt Naya look.
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("link", { name: "Delete", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/forms/${formId}/delete$`));
+  await expect(page.getByRole("heading", { name: "Delete this Form?" })).toBeVisible();
+  await expect(page.getByText(new RegExp(`Delete “${title}”`))).toBeVisible();
+  await expect(page.getByText(/Questions, Submissions and its public link will be gone/)).toBeVisible();
+  await expectPearl(page);
+  await expectGeist(page);
+  expect(await background(page.locator(".confirm-surface"))).toBe("rgb(255, 255, 255)");
+  const confirm = page.getByRole("button", { name: "Delete Form" });
+  const confirmBox = await confirm.boundingBox();
+  expect(confirmBox?.height).toBeGreaterThanOrEqual(56);
+  expect(await background(confirm)).toBe("rgb(159, 18, 57)");
+
+  // Cancelling keeps the Form, its Questions and its public link.
+  await page.getByRole("link", { name: "Cancel" }).click();
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await page.goto(publicHref ?? "/");
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.goto("/forms");
+
+  // Confirming removes the Form from the list.
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("link", { name: "Delete", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Delete Form" }).click();
+  await expect(page.getByRole("heading", { name: "Forms" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Form list" }).getByRole("listitem")).toHaveCount(
+    listBefore - 1,
+  );
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+
+  // Its Questions and Submissions are gone with it: neither the editor
+  // nor the public link opens the Form any more.
+  const editor = await page.goto(`/forms/${formId}`);
+  expect(editor?.status()).toBe(404);
+  await expect(page.getByText("This page is not here.")).toBeVisible();
+  await expect(page.getByLabel(/Your nickname/)).toHaveCount(0);
+
+  const publicPage = await page.goto(publicHref ?? "/");
+  expect(publicPage?.status()).toBe(404);
+  await expect(page.getByText("This page is not here.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
 });
 
 test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
