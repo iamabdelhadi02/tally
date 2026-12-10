@@ -133,10 +133,11 @@ export function listForms() {
     .all() as { id: string; title: string }[];
 }
 
+export type SubmissionRefusalReason = "required" | "email" | "choice" | "no_questions";
+
 export type SubmissionRefusal = {
   questionId: string;
-  prompt: string;
-  reason: "required" | "email" | "choice" | "no_questions";
+  reason: SubmissionRefusalReason;
 };
 
 export type SubmissionOutcome =
@@ -153,7 +154,7 @@ export function submitSubmission(
   if (!form) return null;
 
   if (form.questions.length === 0) {
-    return { ok: false, refusals: [{ questionId: "", prompt: "", reason: "no_questions" }] };
+    return { ok: false, refusals: [{ questionId: "", reason: "no_questions" }] };
   }
 
   const refusals: SubmissionRefusal[] = [];
@@ -164,9 +165,9 @@ export function submitSubmission(
     if (question.kind === "single_choice") {
       const chosen = supplied.filter((value) => value.trim() !== "");
       if (chosen.length > 1 || (chosen.length === 1 && !question.options.includes(chosen[0] ?? ""))) {
-        refusals.push({ questionId: question.id, prompt: question.prompt, reason: "choice" });
+        refusals.push({ questionId: question.id, reason: "choice" });
       } else if (chosen.length === 0 && question.required) {
-        refusals.push({ questionId: question.id, prompt: question.prompt, reason: "required" });
+        refusals.push({ questionId: question.id, reason: "required" });
       }
       answers.push({ questionId: question.id, value: chosen[0] ?? "" });
       continue;
@@ -174,9 +175,9 @@ export function submitSubmission(
 
     const value = (supplied[0] ?? "").trim();
     if (question.required && value === "") {
-      refusals.push({ questionId: question.id, prompt: question.prompt, reason: "required" });
+      refusals.push({ questionId: question.id, reason: "required" });
     } else if (question.kind === "email" && value !== "" && !emailPattern.test(value)) {
-      refusals.push({ questionId: question.id, prompt: question.prompt, reason: "email" });
+      refusals.push({ questionId: question.id, reason: "email" });
     }
     answers.push({ questionId: question.id, value });
   }
@@ -185,8 +186,7 @@ export function submitSubmission(
 
   const db = getDb();
   const submissionId = `sub-${crypto.randomUUID()}`;
-  db.exec("BEGIN");
-  try {
+  withTransaction(() => {
     db.prepare("INSERT INTO submission (id, form_id, created_at) VALUES (?, ?, ?)").run(
       submissionId,
       formId,
@@ -198,13 +198,21 @@ export function submitSubmission(
     for (const answer of answers) {
       insertAnswer.run(`a-${crypto.randomUUID()}`, submissionId, answer.questionId, answer.value);
     }
+  });
+
+  return { ok: true, submissionId };
+}
+
+function withTransaction(run: () => void) {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    run();
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
-
-  return { ok: true, submissionId };
 }
 
 export function readSubmission(formId: string, submissionId: string) {
@@ -220,18 +228,12 @@ export function deleteSubmission(formId: string, submissionId: string) {
   const existing = db
     .prepare("SELECT id FROM submission WHERE id = ? AND form_id = ?")
     .get(submissionId, formId) as { id: string } | undefined;
-  if (!existing) return false;
+  if (!existing) return;
 
-  db.exec("BEGIN");
-  try {
+  withTransaction(() => {
     db.prepare("DELETE FROM answer WHERE submission_id = ?").run(submissionId);
     db.prepare("DELETE FROM submission WHERE id = ?").run(submissionId);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
-  return true;
+  });
 }
 
 export async function currentAccount() {

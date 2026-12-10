@@ -1,18 +1,20 @@
 import { notFound } from "next/navigation";
-import { readForm, type FormQuestion } from "@/lib/service";
+import {
+  readForm,
+  type FormQuestion,
+  type SubmissionRefusalReason,
+} from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
-type RefusalReason = "required" | "email" | "choice" | "no_questions";
-
-const refusalText: Record<RefusalReason, string> = {
+const refusalText: Record<SubmissionRefusalReason, string> = {
   required: "This question needs an answer.",
   email: "This answer is not an email address.",
   choice: "Choose exactly one option.",
   no_questions: "This form has no questions, so it cannot be sent.",
 };
 
-function refusalFor(question: FormQuestion, refusals: Map<string, RefusalReason>) {
+function refusalFor(question: FormQuestion, refusals: Map<string, SubmissionRefusalReason>) {
   const reason = refusals.get(question.id);
   return reason ? refusalText[reason] : null;
 }
@@ -30,7 +32,7 @@ export default async function PublicFormPage({
 
   const query = await searchParams;
   const { refused } = query;
-  const refusals = new Map<string, RefusalReason>();
+  const refusals = new Map<string, SubmissionRefusalReason>();
   const typedValue = (questionId: string) => {
     const raw = query[questionId];
     const value = Array.isArray(raw) ? raw[0] : raw;
@@ -39,7 +41,7 @@ export default async function PublicFormPage({
   for (const entry of Array.isArray(refused) ? refused : refused ? [refused] : []) {
     const dot = entry.lastIndexOf(".");
     if (dot <= 0) continue;
-    const reason = entry.slice(dot + 1) as RefusalReason;
+    const reason = entry.slice(dot + 1) as SubmissionRefusalReason;
     if (reason in refusalText) refusals.set(entry.slice(0, dot), reason);
   }
 

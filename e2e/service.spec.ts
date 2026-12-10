@@ -16,6 +16,16 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+async function fillContactUs(
+  page: Page,
+  answers: { name: string; message: string; email: string; option?: string },
+) {
+  await page.getByLabel("Your name").fill(answers.name);
+  await page.getByLabel("Your message").fill(answers.message);
+  if (answers.option) await page.getByLabel(answers.option).check();
+  await page.getByLabel("Your email").fill(answers.email);
+}
+
 test("the seeded Account can sign in, and a wrong password is refused", async ({ page }) => {
   await page.goto("/");
 
@@ -184,10 +194,12 @@ test("a Respondent submits Contact us at its public link and sees only the Thank
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
   await expect(page.getByLabel("Password")).toHaveCount(0);
 
-  await page.getByLabel("Your name").fill("Ada Lovelace");
-  await page.getByLabel("Your message").fill("Please send the spring catalog.");
-  await page.getByLabel("Web search").check();
-  await page.getByLabel("Your email").fill("ada@example.com");
+  await fillContactUs(page, {
+    name: "Ada Lovelace",
+    message: "Please send the spring catalog.",
+    email: "ada@example.com",
+    option: "Web search",
+  });
   await page.getByRole("button", { name: "Send Submission" }).click();
 
   // Only the Thank-you page, with the name they typed filled in.
@@ -217,10 +229,12 @@ test("a Respondent submits Contact us at its public link and sees only the Thank
 
 test("the Account can delete a Submission without deleting the others", async ({ page }) => {
   await page.goto("/f/contact-us");
-  await page.getByLabel("Your name").fill("Grace Hopper");
-  await page.getByLabel("Your message").fill("Ahoy from the harbor office.");
-  await page.getByLabel("A friend").check();
-  await page.getByLabel("Your email").fill("grace@example.com");
+  await fillContactUs(page, {
+    name: "Grace Hopper",
+    message: "Ahoy from the harbor office.",
+    email: "grace@example.com",
+    option: "A friend",
+  });
   await page.getByRole("button", { name: "Send Submission" }).click();
   await expect(page.getByText("Thanks for contacting us, Grace Hopper!")).toBeVisible();
 
@@ -275,9 +289,11 @@ test("a Submission is refused while a required Question is empty or Email is not
   await expect(page.getByText("Thanks for contacting us,")).toHaveCount(0);
 
   // Email that is not an email address: refused.
-  await page.getByLabel("Your name").fill("Ada Lovelace");
-  await page.getByLabel("Your message").fill("Please send the spring catalog.");
-  await page.getByLabel("Your email").fill("not-an-email");
+  await fillContactUs(page, {
+    name: "Ada Lovelace",
+    message: "Please send the spring catalog.",
+    email: "not-an-email",
+  });
   await page.getByRole("button", { name: "Send Submission" }).click();
   await expect(page.getByRole("alert")).toContainText("This Submission was not sent");
   await expect(page.getByText("This answer is not an email address.")).toBeVisible();
@@ -305,34 +321,27 @@ test("the Service refuses a Single choice that is not exactly one Option, even f
   const twoOptions = await request.post("/f/contact-us/submit", {
     data: `${valid}&q-heard=A+friend&q-heard=Web+search`,
     headers,
-    maxRedirects: 0,
   });
-  expect(twoOptions.status()).toBe(303);
-  expect(twoOptions.headers()["location"]).toContain("q-heard.choice");
+  expect(twoOptions.url()).toContain("/f/contact-us");
+  expect(await twoOptions.text()).toContain("Choose exactly one option.");
 
   const notAnOption = await request.post("/f/contact-us/submit", {
     data: `${valid}&q-heard=Carrier+pigeon`,
     headers,
-    maxRedirects: 0,
   });
-  expect(notAnOption.status()).toBe(303);
-  expect(notAnOption.headers()["location"]).toContain("q-heard.choice");
+  expect(await notAnOption.text()).toContain("Choose exactly one option.");
 
   const emptyRequired = await request.post("/f/contact-us/submit", {
     data: "q-message=Hello&q-email=ada%40example.com",
     headers,
-    maxRedirects: 0,
   });
-  expect(emptyRequired.status()).toBe(303);
-  expect(emptyRequired.headers()["location"]).toContain("q-name.required");
+  expect(await emptyRequired.text()).toContain("This question needs an answer.");
 
   const badEmail = await request.post("/f/contact-us/submit", {
     data: "q-name=Ada+Lovelace&q-message=Hello&q-email=nope",
     headers,
-    maxRedirects: 0,
   });
-  expect(badEmail.status()).toBe(303);
-  expect(badEmail.headers()["location"]).toContain("q-email.email");
+  expect(await badEmail.text()).toContain("This answer is not an email address.");
 });
 
 test("there is no signup", async ({ page }) => {

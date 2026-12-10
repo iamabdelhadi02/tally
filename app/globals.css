@@ -352,14 +352,6 @@ textarea {
   gap: 24px;
 }
 
-.public-question label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 0.875rem;
-  font-weight: 560;
-}
-
 .public-form textarea.field {
   padding: 16px;
   resize: vertical;

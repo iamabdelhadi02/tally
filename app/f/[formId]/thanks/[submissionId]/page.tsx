@@ -12,16 +12,17 @@ export default async function ThankYouPage({
   const { formId, submissionId } = await params;
   const found = readSubmission(formId, submissionId);
   if (!found) notFound();
+  const { form, submission } = found;
 
-  const answers = new Map(found.submission.answers.map((answer) => [answer.questionId, answer.value]));
+  const answers = new Map(submission.answers.map((answer) => [answer.questionId, answer.value]));
 
   return (
     <main className="page">
       <div className="sheet">
         <p className="wordmark">Tally</p>
-        <h1>{found.form.title}</h1>
+        <h1>{form.title}</h1>
         <div className="thanks thanks-page">
-          <ThankYouBlocks blocks={found.form.thankYou} answers={answers} />
+          <ThankYouBlocks blocks={form.thankYou} answers={answers} />
         </div>
       </div>
     </main>

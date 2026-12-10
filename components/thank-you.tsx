@@ -24,7 +24,7 @@ export function ThankYouBlocks({
       {line.map((block, blockIndex) =>
         block.kind === "mention" ? (
           <span className="mention" key={blockIndex}>
-            {answers?.get(block.questionId) ?? block.prompt}
+            {answers ? (answers.get(block.questionId) ?? "") : block.prompt}
           </span>
         ) : (
           <span key={blockIndex}>{block.kind === "text" ? block.text : null}</span>
