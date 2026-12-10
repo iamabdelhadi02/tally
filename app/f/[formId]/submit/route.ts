@@ -21,10 +21,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ for
     return NextResponse.redirect(redirectTo(request, "/"), 303);
   }
   if (!outcome.ok) {
-    const search = outcome.refusals
-      .map((refusal) => `refused=${encodeURIComponent(`${refusal.questionId}.${refusal.reason}`)}`)
-      .join("&");
-    return NextResponse.redirect(redirectTo(request, `/f/${formId}`, `?${search}`), 303);
+    // Carry the typed answers back so a refusal does not make the
+    // Respondent retype everything. Values ride in the query string and
+    // are dropped if they would make the address unwieldy.
+    const search = new URLSearchParams();
+    for (const refusal of outcome.refusals) {
+      search.append("refused", `${refusal.questionId}.${refusal.reason}`);
+    }
+    for (const [name, value] of formData.entries()) {
+      if (typeof value === "string" && value !== "") search.append(name, value);
+    }
+    const query = search.toString().length > 6000
+      ? outcome.refusals
+          .map((refusal) => `refused=${encodeURIComponent(`${refusal.questionId}.${refusal.reason}`)}`)
+          .join("&")
+      : search.toString();
+    return NextResponse.redirect(redirectTo(request, `/f/${formId}`, `?${query}`), 303);
   }
 
   return NextResponse.redirect(

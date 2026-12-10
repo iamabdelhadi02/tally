@@ -283,6 +283,10 @@ test("a Submission is refused while a required Question is empty or Email is not
   await expect(page.getByText("This answer is not an email address.")).toBeVisible();
   expect(page.url()).toContain("/f/contact-us");
 
+  // The answers already typed are still there to fix, not cleared.
+  await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+  await expect(page.getByLabel("Your message")).toHaveValue("Please send the spring catalog.");
+
   // Neither refused attempt was saved.
   await signIn(page);
   await page.getByRole("link", { name: "Contact us" }).click();

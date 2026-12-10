@@ -28,8 +28,14 @@ export default async function PublicFormPage({
   const form = readForm(formId);
   if (!form) notFound();
 
-  const { refused } = await searchParams;
+  const query = await searchParams;
+  const { refused } = query;
   const refusals = new Map<string, RefusalReason>();
+  const typedValue = (questionId: string) => {
+    const raw = query[questionId];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return value ?? "";
+  };
   for (const entry of Array.isArray(refused) ? refused : refused ? [refused] : []) {
     const dot = entry.lastIndexOf(".");
     if (dot <= 0) continue;
@@ -78,7 +84,12 @@ export default async function PublicFormPage({
                       <div className="choice-list">
                         {question.options.map((label) => (
                           <label className="choice-card" key={label}>
-                            <input type="radio" name={question.id} value={label} />
+                            <input
+                              type="radio"
+                              name={question.id}
+                              value={label}
+                              defaultChecked={typedValue(question.id) === label}
+                            />
                             {label}
                           </label>
                         ))}
@@ -89,13 +100,19 @@ export default async function PublicFormPage({
                       {question.prompt}
                       {question.required ? <span className="required-mark"> Required</span> : null}
                       {question.kind === "long_text" ? (
-                        <textarea className="field field-long" name={question.id} rows={4} />
+                        <textarea
+                          className="field field-long"
+                          name={question.id}
+                          rows={4}
+                          defaultValue={typedValue(question.id)}
+                        />
                       ) : (
                         <input
                           className="field"
                           name={question.id}
                           type={question.kind === "email" ? "email" : "text"}
                           autoComplete="off"
+                          defaultValue={typedValue(question.id)}
                         />
                       )}
                     </label>
