@@ -133,6 +133,64 @@ export function listForms() {
     .all() as { id: string; title: string }[];
 }
 
+// Issue #4: text and email Questions can be added; Single choice editing
+// arrives with its own ticket, so it is not accepted here.
+export const addableKinds: QuestionKind[] = ["short_text", "long_text", "email"];
+
+const defaultPrompts: Record<QuestionKind, string> = {
+  short_text: "Short text question",
+  long_text: "Long text question",
+  single_choice: "Single choice question",
+  email: "Email question",
+};
+
+export function createForm(title: string): string | null {
+  const trimmed = title.trim();
+  if (trimmed === "") return null;
+  const id = `form-${crypto.randomUUID()}`;
+  getDb().prepare("INSERT INTO form (id, title) VALUES (?, ?)").run(id, trimmed);
+  return id;
+}
+
+export function updateFormTitle(formId: string, title: string): boolean {
+  const trimmed = title.trim();
+  if (trimmed === "") return false;
+  const result = getDb()
+    .prepare("UPDATE form SET title = ? WHERE id = ?")
+    .run(trimmed, formId);
+  return result.changes > 0;
+}
+
+export function addQuestion(formId: string, kind: QuestionKind): string | null {
+  if (!addableKinds.includes(kind)) return null;
+  const db = getDb();
+  const form = db.prepare("SELECT id FROM form WHERE id = ?").get(formId) as
+    | { id: string }
+    | undefined;
+  if (!form) return null;
+  const next = db
+    .prepare("SELECT COALESCE(MAX(position), 0) + 1 AS position FROM question WHERE form_id = ?")
+    .get(formId) as { position: number };
+  const id = `q-${crypto.randomUUID()}`;
+  db.prepare(
+    "INSERT INTO question (id, form_id, position, prompt, kind, required) VALUES (?, ?, ?, ?, ?, 0)",
+  ).run(id, formId, next.position, defaultPrompts[kind], kind);
+  return id;
+}
+
+export function updateQuestionPrompt(
+  formId: string,
+  questionId: string,
+  prompt: string,
+): boolean {
+  const trimmed = prompt.trim();
+  if (trimmed === "") return false;
+  const result = getDb()
+    .prepare("UPDATE question SET prompt = ? WHERE id = ? AND form_id = ?")
+    .run(trimmed, questionId, formId);
+  return result.changes > 0;
+}
+
 export type SubmissionRefusalReason = "required" | "email" | "choice" | "no_questions";
 
 export type SubmissionRefusal = {

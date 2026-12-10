@@ -2,7 +2,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { ThankYouBlocks } from "@/components/thank-you";
-import { currentAccount, readForm, type QuestionKind } from "@/lib/service";
+import {
+  addableKinds,
+  currentAccount,
+  readForm,
+  type QuestionKind,
+} from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +24,17 @@ function formatSubmitted(iso: string) {
   return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-export default async function FormPage({ params }: { params: Promise<{ formId: string }> }) {
+export default async function FormPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ formId: string }>;
+  searchParams: Promise<{ refused?: string }>;
+}) {
   if (!(await currentAccount())) redirect("/");
 
   const { formId } = await params;
+  const { refused } = await searchParams;
   const form = readForm(formId);
   if (!form) notFound();
 
@@ -32,6 +44,39 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
         Forms
       </Link>
       <h1>{form.title}</h1>
+      {refused === "title" ? (
+        <p className="alert public-alert" role="alert">
+          A Form needs a title.
+        </p>
+      ) : null}
+      {refused === "prompt" ? (
+        <p className="alert public-alert" role="alert">
+          A Question needs a prompt.
+        </p>
+      ) : null}
+      <section className="block" aria-labelledby="title-heading">
+        <h2 id="title-heading">Title</h2>
+        <form
+          className="surface editor-form"
+          method="post"
+          action={`/forms/${form.id}/update`}
+          noValidate
+        >
+          <label>
+            Form title
+            <input
+              className="field"
+              name="title"
+              type="text"
+              autoComplete="off"
+              defaultValue={form.title}
+            />
+          </label>
+          <button className="btn" type="submit">
+            Save Form
+          </button>
+        </form>
+      </section>
       <section className="block" aria-labelledby="public-link-heading">
         <h2 id="public-link-heading">Public link</h2>
         <a className="public-link" href={`/f/${form.id}`}>
@@ -44,12 +89,30 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
           {form.questions.map((question) => (
             <li className="question" key={question.id}>
               <div className="question-heading">
-                <h3>{question.prompt}</h3>
                 <p className="meta">
                   <span>{kindLabel[question.kind]}</span>
                   <span>{question.required ? "Required" : "Not required"}</span>
                 </p>
               </div>
+              <form
+                className="prompt-form"
+                method="post"
+                action={`/forms/${form.id}/questions/${question.id}/prompt`}
+              >
+                <label>
+                  Question prompt
+                  <input
+                    className="field"
+                    name="prompt"
+                    type="text"
+                    autoComplete="off"
+                    defaultValue={question.prompt}
+                  />
+                </label>
+                <button className="btn-secondary" type="submit">
+                  Save prompt
+                </button>
+              </form>
               {question.kind === "single_choice" ? (
                 <ul className="choice-list" aria-label="Options">
                   {question.options.map((label) => (
@@ -68,6 +131,16 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
             </li>
           ))}
         </ol>
+        <div className="add-question-row" aria-label="Add a Question">
+          {addableKinds.map((kind) => (
+            <form key={kind} method="post" action={`/forms/${form.id}/questions`}>
+              <input type="hidden" name="kind" value={kind} />
+              <button className="btn-secondary" type="submit">
+                Add {kindLabel[kind]} question
+              </button>
+            </form>
+          ))}
+        </div>
       </section>
       <section className="block" aria-labelledby="thanks-heading">
         <h2 id="thanks-heading">Thank-you page</h2>

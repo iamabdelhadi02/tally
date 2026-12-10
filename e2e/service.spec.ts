@@ -45,14 +45,19 @@ test("the seeded Account can sign in, and a wrong password is refused", async ({
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
 });
 
-test("the Form list shows Contact us", async ({ page }) => {
+test("the Form list shows Contact us, with Create as the primary action", async ({ page }) => {
   await signIn(page);
 
   const list = page.getByRole("list", { name: "Form list" });
-  await expect(list.getByRole("listitem")).toHaveCount(1);
+  // Forms created by later tests in this file persist (no delete-Form flow
+  // yet), so assert Contact us is there rather than an absolute count.
   await expect(list.getByRole("link", { name: "Contact us" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /new form|create/i })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /new form|create|delete/i })).toHaveCount(0);
+  const create = page.getByRole("link", { name: "Create a Form" });
+  await expect(create).toBeVisible();
+  await expect(create).toHaveAttribute("href", "/forms/new");
+  const createBox = await create.boundingBox();
+  expect(createBox?.height).toBeGreaterThanOrEqual(56);
+  expect(await background(create)).toBe("rgb(28, 25, 23)");
 });
 
 test("opening Contact us shows the Questions in order", async ({ page }) => {
@@ -69,15 +74,12 @@ test("opening Contact us shows the Questions in order", async ({ page }) => {
   const items = questions.locator(":scope > li");
   await expect(items).toHaveCount(4);
 
-  await expect(items.nth(0).getByText("Your name", { exact: true })).toBeVisible();
   await expect(items.nth(0).getByText("Short text", { exact: true })).toBeVisible();
   await expect(items.nth(0).getByText("Required", { exact: true })).toBeVisible();
 
-  await expect(items.nth(1).getByText("Your message", { exact: true })).toBeVisible();
   await expect(items.nth(1).getByText("Long text", { exact: true })).toBeVisible();
   await expect(items.nth(1).getByText("Required", { exact: true })).toBeVisible();
 
-  await expect(items.nth(2).getByText("How you heard about us", { exact: true })).toBeVisible();
   await expect(items.nth(2).getByText("Single choice", { exact: true })).toBeVisible();
   await expect(items.nth(2).getByText("Not required", { exact: true })).toBeVisible();
   await expect(items.nth(2).getByRole("list", { name: "Options" }).getByRole("listitem")).toHaveText([
@@ -86,12 +88,17 @@ test("opening Contact us shows the Questions in order", async ({ page }) => {
     "Social media",
   ]);
 
-  await expect(items.nth(3).getByText("Your email", { exact: true })).toBeVisible();
   await expect(items.nth(3).getByText("Email", { exact: true })).toBeVisible();
   await expect(items.nth(3).getByText("Required", { exact: true })).toBeVisible();
 
-  await expect(page.getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /save|add/i })).toHaveCount(0);
+  // Prompts are editable in place on the same Form (issue #4).
+  const expectedPrompts = ["Your name", "Your message", "How you heard about us", "Your email"];
+  for (const [index, prompt] of expectedPrompts.entries()) {
+    await expect(items.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
+  }
+  await expect(page.getByRole("button", { name: "Add Short text question" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Long text question" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Email question" })).toBeVisible();
 });
 
 test("the Thank-you page mentions the name Question", async ({ page }) => {
@@ -354,4 +361,148 @@ test("there is no signup", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("button", { name: /sign up|create account|register/i })).toHaveCount(0);
   await expect(page.getByLabel("Password")).toHaveCount(0);
+});
+
+test("the Account creates a Form with text and email Questions, edits it in place, and a Respondent gets the fixed sentence", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const title = `Weekend feedback ${stamp}`;
+  const renamed = `Weekend feedback updated ${stamp}`;
+
+  await signIn(page);
+  const listBefore = await page
+    .getByRole("list", { name: "Form list" })
+    .getByRole("listitem")
+    .count();
+
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await expect(page).toHaveURL(/\/forms\/new$/);
+
+  // A Form without a title cannot be saved, and nothing is created.
+  await page.getByRole("button", { name: "Save Form" }).click();
+  await expect(page.getByRole("alert")).toContainText("A Form needs a title.");
+  await page.getByRole("link", { name: "Forms" }).click();
+  await expect(page.getByRole("list", { name: "Form list" }).getByRole("listitem")).toHaveCount(
+    listBefore,
+  );
+  await page.getByRole("link", { name: "Create a Form" }).click();
+
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+
+  // Saved at once: the editor shows the same Form and its public link.
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+  expect(publicHref).toMatch(/^\/f\/form-/);
+
+  await page.getByRole("button", { name: "Add Short text question" }).click();
+  await page.getByRole("button", { name: "Add Long text question" }).click();
+  await page.getByRole("button", { name: "Add Email question" }).click();
+  // Single choice Questions arrive in a later ticket.
+  await expect(page.getByRole("button", { name: /Add Single choice/ })).toHaveCount(0);
+
+  const items = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0).getByText("Short text", { exact: true })).toBeVisible();
+  await expect(items.nth(1).getByText("Long text", { exact: true })).toBeVisible();
+  await expect(items.nth(2).getByText("Email", { exact: true })).toBeVisible();
+
+  // Edit each prompt in place.
+  const prompts = ["Your nickname", "Tell us more", "Your email address"];
+  for (const [index, prompt] of prompts.entries()) {
+    await items.nth(index).getByLabel(/Question prompt/).fill(prompt);
+    await items.nth(index).getByRole("button", { name: "Save prompt" }).click();
+    await expect(items.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
+  }
+
+  // Opening the row later edits that same Form: rename, no copy made.
+  await page.getByRole("link", { name: "Forms" }).click();
+  await expect(page.getByRole("list", { name: "Form list" }).getByRole("listitem")).toHaveCount(
+    listBefore + 1,
+  );
+  await page.getByRole("link", { name: title }).click();
+  await page.getByLabel("Form title").fill(renamed);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+  await page.getByRole("link", { name: "Forms" }).click();
+  await expect(page.getByRole("list", { name: "Form list" }).getByRole("listitem")).toHaveCount(
+    listBefore + 1,
+  );
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+  await page.getByRole("link", { name: renamed }).click();
+  const reopened = page.getByRole("list", { name: "Questions" }).locator(":scope > li");
+  for (const [index, prompt] of prompts.entries()) {
+    await expect(reopened.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
+  }
+
+  // A blank title is refused on edit too, keeping the saved title.
+  await page.getByLabel("Form title").fill("   ");
+  await page.getByRole("button", { name: "Save Form" }).click();
+  await expect(page.getByRole("alert")).toContainText("A Form needs a title.");
+  await expect(page.getByLabel("Form title")).toHaveValue(renamed);
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  // The public link works now, with no Account, and no Thank-you page
+  // means exactly the fixed sentence after submitting.
+  await page.goto(publicHref ?? "/");
+  await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+  await expect(page.locator('input[name][type="text"]')).toHaveCount(1);
+  await expect(page.locator("textarea")).toHaveCount(1);
+  await expect(page.locator('input[type="email"]')).toHaveCount(1);
+  await page.getByLabel(/Your nickname/).fill("Ada");
+  await page.getByLabel(/Tell us more/).fill("Lovely weekend.");
+  await page.getByLabel(/Your email address/).fill("ada@example.com");
+  await page.getByRole("button", { name: "Send Submission" }).click();
+  await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/Your nickname/)).toHaveCount(0);
+
+  // The Submission was saved on that same Form.
+  await signIn(page);
+  await page.getByRole("link", { name: renamed }).click();
+  const submissions = page.getByRole("list", { name: "Submissions" }).locator(":scope > li");
+  await expect(submissions).toHaveCount(1);
+  await expect(submissions.first()).toContainText("Ada");
+  await expect(submissions.first()).toContainText("Lovely weekend.");
+  await expect(submissions.first()).toContainText("ada@example.com");
+  await submissions.first().getByRole("button", { name: "Delete" }).click();
+  await expect(submissions).toHaveCount(0);
+});
+
+test("a Form with no Questions shows its title at the public link and refuses a Submission", async ({
+  page,
+  request,
+}) => {
+  const title = `Empty feedback ${Date.now()}`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Create a Form" }).click();
+  await page.getByLabel("Form title").fill(title);
+  await page.getByRole("button", { name: "Save Form" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  const publicHref = await page.locator("a.public-link").getAttribute("href");
+  expect(publicHref).toMatch(/^\/f\/form-/);
+  const submissions = page.getByRole("list", { name: "Submissions" }).locator(":scope > li");
+  await expect(submissions).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  await page.goto(publicHref ?? "/");
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText("This form has no questions, so it cannot be sent.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+
+  // Even a directly posted Submission is refused and nothing is saved.
+  const refused = await request.post(`${publicHref}/submit`, {
+    data: "anything=hello",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  });
+  expect(refused.url()).toContain(publicHref ?? "");
+  expect(await refused.text()).toContain("This form has no questions");
+
+  await signIn(page);
+  await page.getByRole("link", { name: title }).click();
+  await expect(
+    page.getByRole("list", { name: "Submissions" }).locator(":scope > li"),
+  ).toHaveCount(0);
 });

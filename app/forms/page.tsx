@@ -12,7 +12,12 @@ export default async function FormsPage() {
 
   return (
     <Shell>
-      <h1>Forms</h1>
+      <div className="list-heading">
+        <h1>Forms</h1>
+        <Link className="btn btn-link" href="/forms/new">
+          Create a Form
+        </Link>
+      </div>
       <ul className="form-list" aria-label="Form list">
         {forms.map((form) => (
           <li key={form.id}>
