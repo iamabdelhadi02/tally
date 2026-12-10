@@ -91,11 +91,13 @@ test("opening Contact us shows the Questions in order", async ({ page }) => {
   await expect(items.nth(3).getByText("Email", { exact: true })).toBeVisible();
   await expect(items.nth(3).getByText("Required", { exact: true })).toBeVisible();
 
-  // Prompts are editable in place on the same Form (issue #4).
-  const expectedPrompts = ["Your name", "Your message", "How you heard about us", "Your email"];
-  for (const [index, prompt] of expectedPrompts.entries()) {
-    await expect(items.nth(index).getByLabel(/Question prompt/)).toHaveValue(prompt);
-  }
+  // Text and email prompts are editable in place on the same Form
+  // (issue #4); the Single choice prompt stays read-only until #5.
+  await expect(items.nth(0).getByLabel(/Question prompt/)).toHaveValue("Your name");
+  await expect(items.nth(1).getByLabel(/Question prompt/)).toHaveValue("Your message");
+  await expect(items.nth(2).getByText("How you heard about us", { exact: true })).toBeVisible();
+  await expect(items.nth(2).getByLabel(/Question prompt/)).toHaveCount(0);
+  await expect(items.nth(3).getByLabel(/Question prompt/)).toHaveValue("Your email");
   await expect(page.getByRole("button", { name: "Add Short text question" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Long text question" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Email question" })).toBeVisible();
@@ -505,4 +507,22 @@ test("a Form with no Questions shows its title at the public link and refuses a 
   await expect(
     page.getByRole("list", { name: "Submissions" }).locator(":scope > li"),
   ).toHaveCount(0);
+});
+
+test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
+  page,
+}) => {
+  await signIn(page);
+
+  const response = await page.request.post("/forms/contact-us/questions", {
+    data: "kind=single_choice",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  });
+  expect(response.url()).toContain("/forms/contact-us?refused=question");
+
+  await page.goto(response.url());
+  await expect(page.getByText("That Question was not added.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Questions" }).locator(":scope > li")).toHaveCount(
+    4,
+  );
 });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addQuestion, currentAccount, type QuestionKind } from "@/lib/service";
+import { addQuestion, currentAccount } from "@/lib/service";
 import { redirectTo } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -14,6 +14,12 @@ export async function POST(
 
   const { formId } = await params;
   const formData = await request.formData();
-  addQuestion(formId, String(formData.get("kind") ?? "") as QuestionKind);
+  const added = addQuestion(formId, String(formData.get("kind") ?? ""));
+  if (!added) {
+    return NextResponse.redirect(
+      redirectTo(request, `/forms/${formId}`, "?refused=question"),
+      303,
+    );
+  }
   return NextResponse.redirect(redirectTo(request, `/forms/${formId}`), 303);
 }

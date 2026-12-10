@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
 import { ThankYouBlocks } from "@/components/thank-you";
 import {
@@ -44,15 +45,10 @@ export default async function FormPage({
         Forms
       </Link>
       <h1>{form.title}</h1>
-      {refused === "title" ? (
-        <p className="alert public-alert" role="alert">
-          A Form needs a title.
-        </p>
-      ) : null}
-      {refused === "prompt" ? (
-        <p className="alert public-alert" role="alert">
-          A Question needs a prompt.
-        </p>
+      {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
+      {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
+      {refused === "question" ? (
+        <RefusalAlert message="That Question was not added." />
       ) : null}
       <section className="block" aria-labelledby="title-heading">
         <h2 id="title-heading">Title</h2>
@@ -94,25 +90,29 @@ export default async function FormPage({
                   <span>{question.required ? "Required" : "Not required"}</span>
                 </p>
               </div>
-              <form
-                className="prompt-form"
-                method="post"
-                action={`/forms/${form.id}/questions/${question.id}/prompt`}
-              >
-                <label>
-                  Question prompt
-                  <input
-                    className="field"
-                    name="prompt"
-                    type="text"
-                    autoComplete="off"
-                    defaultValue={question.prompt}
-                  />
-                </label>
-                <button className="btn-secondary" type="submit">
-                  Save prompt
-                </button>
-              </form>
+              {question.kind === "single_choice" ? (
+                <h3>{question.prompt}</h3>
+              ) : (
+                <form
+                  className="prompt-form"
+                  method="post"
+                  action={`/forms/${form.id}/questions/${question.id}/prompt`}
+                >
+                  <label>
+                    Question prompt
+                    <input
+                      className="field"
+                      name="prompt"
+                      type="text"
+                      autoComplete="off"
+                      defaultValue={question.prompt}
+                    />
+                  </label>
+                  <button className="btn-secondary" type="submit">
+                    Save prompt
+                  </button>
+                </form>
+              )}
               {question.kind === "single_choice" ? (
                 <ul className="choice-list" aria-label="Options">
                   {question.options.map((label) => (

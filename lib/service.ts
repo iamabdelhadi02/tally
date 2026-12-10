@@ -144,25 +144,31 @@ const defaultPrompts: Record<QuestionKind, string> = {
   email: "Email question",
 };
 
+function nonBlank(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
 export function createForm(title: string): string | null {
-  const trimmed = title.trim();
-  if (trimmed === "") return null;
+  const trimmed = nonBlank(title);
+  if (trimmed === null) return null;
   const id = `form-${crypto.randomUUID()}`;
   getDb().prepare("INSERT INTO form (id, title) VALUES (?, ?)").run(id, trimmed);
   return id;
 }
 
 export function updateFormTitle(formId: string, title: string): boolean {
-  const trimmed = title.trim();
-  if (trimmed === "") return false;
+  const trimmed = nonBlank(title);
+  if (trimmed === null) return false;
   const result = getDb()
     .prepare("UPDATE form SET title = ? WHERE id = ?")
     .run(trimmed, formId);
   return result.changes > 0;
 }
 
-export function addQuestion(formId: string, kind: QuestionKind): string | null {
-  if (!addableKinds.includes(kind)) return null;
+export function addQuestion(formId: string, kind: string): string | null {
+  if (!(addableKinds as string[]).includes(kind)) return null;
+  const questionKind = kind as QuestionKind;
   const db = getDb();
   const form = db.prepare("SELECT id FROM form WHERE id = ?").get(formId) as
     | { id: string }
@@ -174,7 +180,7 @@ export function addQuestion(formId: string, kind: QuestionKind): string | null {
   const id = `q-${crypto.randomUUID()}`;
   db.prepare(
     "INSERT INTO question (id, form_id, position, prompt, kind, required) VALUES (?, ?, ?, ?, ?, 0)",
-  ).run(id, formId, next.position, defaultPrompts[kind], kind);
+  ).run(id, formId, next.position, defaultPrompts[questionKind], questionKind);
   return id;
 }
 
@@ -183,8 +189,8 @@ export function updateQuestionPrompt(
   questionId: string,
   prompt: string,
 ): boolean {
-  const trimmed = prompt.trim();
-  if (trimmed === "") return false;
+  const trimmed = nonBlank(prompt);
+  if (trimmed === null) return false;
   const result = getDb()
     .prepare("UPDATE question SET prompt = ? WHERE id = ? AND form_id = ?")
     .run(trimmed, questionId, formId);
