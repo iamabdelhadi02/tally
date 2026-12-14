@@ -53,14 +53,16 @@ export const sessionCookie = {
   maxAge: FOURTEEN_DAYS_SECONDS,
 };
 
-const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 export function redirectTo(request: Request, pathname: string, search = "") {
   const url = new URL(request.url);
-  const hostHeader = request.headers.get("host");
-  if (hostHeader && localHosts.has(url.hostname)) {
-    const hostname = hostHeader.split(":")[0] ?? "";
-    if (localHosts.has(hostname)) url.host = hostHeader;
+  // Next's server can report request.url as localhost:3000 when the app runs
+  // inside a container. The public Host header is what the browser used.
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostHeader = forwardedHost || request.headers.get("host");
+  if (hostHeader) url.host = hostHeader;
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedProto === "http" || forwardedProto === "https") {
+    url.protocol = `${forwardedProto}:`;
   }
   url.pathname = pathname;
   url.search = search;
