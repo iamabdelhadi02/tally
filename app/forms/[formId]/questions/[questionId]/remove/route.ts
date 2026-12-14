@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentAccount, removeQuestion } from "@/lib/service";
-import { redirectTo } from "@/lib/session";
+import { redirectTo, savedTo } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -13,5 +13,5 @@ export async function POST(
   }
   const { formId, questionId } = await params;
   removeQuestion(formId, questionId);
-  return NextResponse.redirect(redirectTo(request, `/forms/${formId}`), 303);
+  return NextResponse.redirect(savedTo(request, `/forms/${formId}`, "questions"), 303);
 }

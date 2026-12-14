@@ -19,17 +19,21 @@ export function ThankYouBlocks({
     else lines[lines.length - 1]?.push(block);
   }
 
-  return lines.map((line, index) => (
-    <p className="thanks-line" key={index}>
-      {line.map((block) =>
-        block.kind === "mention" ? (
-          <span className="mention" key={block.id}>
-            {answers ? (answers.get(block.questionId) ?? "") : block.prompt}
-          </span>
-        ) : (
-          <span key={block.id}>{block.kind === "text" ? block.text : null}</span>
-        ),
-      )}
-    </p>
-  ));
+  return (
+    <>
+      {lines.map((line, index) => (
+        <p className="thanks-line" key={index}>
+          {line.map((block) =>
+            block.kind === "mention" ? (
+              <span className="mention" key={block.id}>
+                {answers ? (answers.get(block.questionId) ?? "") : block.prompt}
+              </span>
+            ) : (
+              <span key={block.id}>{block.kind === "text" ? block.text : null}</span>
+            ),
+          )}
+        </p>
+      ))}
+    </>
+  );
 }

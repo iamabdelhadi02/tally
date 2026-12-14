@@ -61,7 +61,7 @@ test("the Form list shows Contact us, with Create as the primary action", async 
   await expect(create).toBeVisible();
   await expect(create).toHaveAttribute("href", "/forms/new");
   const createBox = await create.boundingBox();
-  expect(createBox?.height).toBeGreaterThanOrEqual(56);
+  expect(createBox?.height).toBeGreaterThanOrEqual(44);
   expect(await background(create)).toBe("rgb(28, 25, 23)");
 });
 
@@ -152,13 +152,13 @@ test("three Submissions are listed newest first", async ({ page }) => {
   }
 });
 
-test("these screens use the rebuilt Naya look", async ({ page }) => {
+test("these screens use the editorial look", async ({ page }) => {
   await page.goto("/");
   await expectPearl(page);
   await expectGeist(page);
 
   const emailBox = await page.getByLabel("Email").boundingBox();
-  expect(emailBox?.height).toBeGreaterThanOrEqual(56);
+  expect(emailBox?.height).toBeGreaterThanOrEqual(48);
   expect(await background(page.locator("form"))).toBe("rgb(255, 255, 255)");
 
   await signIn(page);
@@ -172,7 +172,7 @@ test("these screens use the rebuilt Naya look", async ({ page }) => {
 
   const choice = page.getByRole("list", { name: "Options" }).getByRole("listitem").first();
   const choiceBox = await choice.boundingBox();
-  expect(choiceBox?.height).toBeGreaterThanOrEqual(56);
+  expect(choiceBox?.height).toBeGreaterThanOrEqual(48);
   expect(await background(choice)).toBe("rgb(255, 255, 255)");
 });
 
@@ -213,14 +213,14 @@ test("a Respondent submits Contact us at its public link and sees only the Thank
     email: "ada@example.com",
     option: "Web search",
   });
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
 
   // Only the Thank-you page, with the name they typed filled in.
   await expect(page.getByText("Thanks for contacting us, Ada Lovelace!")).toBeVisible();
   await expect(page.getByText("We'll be in touch today!")).toBeVisible();
   await expect(page.getByLabel("Your name")).toHaveCount(0);
   await expect(page.getByLabel("Your message")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send response" })).toHaveCount(0);
   expect(page.url()).not.toBe("http://127.0.0.1:3000/");
 
   // The Account sees it newest first, above the handed-over Submissions.
@@ -248,7 +248,7 @@ test("the Account can delete a Submission without deleting the others", async ({
     email: "grace@example.com",
     option: "A friend",
   });
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks for contacting us, Grace Hopper!")).toBeVisible();
 
   await signIn(page);
@@ -265,7 +265,7 @@ test("the Account can delete a Submission without deleting the others", async ({
   await expect(items.nth(2)).toContainText("Priya Shah");
 });
 
-test("the public Form uses the rebuilt Naya look", async ({ page }) => {
+test("the public Form uses the editorial look", async ({ page }) => {
   await page.goto("/f/contact-us");
   await expectPearl(page);
   await expectGeist(page);
@@ -278,7 +278,7 @@ test("the public Form uses the rebuilt Naya look", async ({ page }) => {
 
   const choice = page.locator("label.choice-card", { hasText: "Web search" });
   const choiceBox = await choice.boundingBox();
-  expect(choiceBox?.height).toBeGreaterThanOrEqual(56);
+  expect(choiceBox?.height).toBeGreaterThanOrEqual(48);
   expect(await background(choice)).toBe("rgb(255, 255, 255)");
 });
 
@@ -295,8 +295,8 @@ test("a Submission is refused while a required Question is empty or Email is not
 
   // Required Questions empty: refused, still on the Form, nothing sent.
   await page.goto("/f/contact-us");
-  await page.getByRole("button", { name: "Send Submission" }).click();
-  await expect(page.getByRole("alert")).toContainText("This Submission was not sent");
+  await page.getByRole("button", { name: "Send response" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
   await expect(page.getByText("This question needs an answer.").first()).toBeVisible();
   await expect(page.getByLabel("Your name")).toBeVisible();
   await expect(page.getByText("Thanks for contacting us,")).toHaveCount(0);
@@ -307,8 +307,8 @@ test("a Submission is refused while a required Question is empty or Email is not
     message: "Please send the spring catalog.",
     email: "not-an-email",
   });
-  await page.getByRole("button", { name: "Send Submission" }).click();
-  await expect(page.getByRole("alert")).toContainText("This Submission was not sent");
+  await page.getByRole("button", { name: "Send response" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
   await expect(page.getByText("This answer is not an email address.")).toBeVisible();
   expect(page.url()).toContain("/f/contact-us");
 
@@ -458,7 +458,7 @@ test("the Account creates a Form with text and email Questions, edits it in plac
   await page.getByLabel(/Your nickname/).fill("Ada");
   await page.getByLabel(/Tell us more/).fill("Lovely weekend.");
   await page.getByLabel(/Your email address/).fill("ada@example.com");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/Your nickname/)).toHaveCount(0);
 
@@ -494,7 +494,7 @@ test("a Form with no Questions shows its title at the public link and refuses a 
   await page.goto(publicHref ?? "/");
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("This form has no questions, so it cannot be sent.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send response" })).toHaveCount(0);
   await expect(page.getByRole("textbox")).toHaveCount(0);
 
   // Even a directly posted Submission is refused and nothing is saved.
@@ -579,7 +579,7 @@ test("the Account adds a Single choice, adds and removes Options but never below
   await page.getByLabel("Red").check();
   await expect(page.getByLabel("Red")).toBeChecked();
   await expect(page.getByLabel("Blue")).not.toBeChecked();
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
 
   await signIn(page);
@@ -658,13 +658,13 @@ test("the Account marks a Question required, moves Questions and removes one, an
   expect(nameBox && colourBox && nameBox.y).toBeLessThan(colourBox?.y ?? 0);
 
   await page.getByLabel(/First name/).fill("Ada");
-  await page.getByRole("button", { name: "Send Submission" }).click();
-  await expect(page.getByRole("alert")).toContainText("This Submission was not sent");
+  await page.getByRole("button", { name: "Send response" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
   await expect(page.getByText("This question needs an answer.")).toBeVisible();
 
   // Answering the Single choice lets the Submission through.
   await page.getByLabel("Option 2").check();
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
 
   await signIn(page);
@@ -765,18 +765,18 @@ test("a new Form has no Thank-you page until the Account writes one mentioning a
   await page.goto(publicHref ?? "/");
   await page.getByLabel(/Your nickname/).fill("Ada");
   await page.getByLabel(/Favourite colour/).fill("Blue");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Hi Ada, thanks!")).toBeVisible();
   await expect(page.getByText("Your colour was: Blue.")).toBeVisible();
   await expect(page.getByLabel(/Your nickname/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send response" })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toContain("/thanks/");
   expect(new URL(page.url()).origin).toBe("http://127.0.0.1:3000");
 
   // As a Respondent leaving both optional Questions blank: the mentions
   // stay blank rather than inventing text.
   await page.goto(publicHref ?? "/");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Hi , thanks!")).toBeVisible();
   await expect(page.getByText("Your colour was: .")).toBeVisible();
 
@@ -789,7 +789,7 @@ test("a new Form has no Thank-you page until the Account writes one mentioning a
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto(publicHref ?? "/");
   await page.getByLabel(/Your nickname/).fill("Ada");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
   await expect(page.getByText("Hi Ada, thanks!")).toHaveCount(0);
 });
@@ -827,7 +827,7 @@ test("removing the last words of a Thank-you page brings back the fixed sentence
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto(publicHref ?? "/");
   await page.getByLabel(/Short text question/).fill("Ada");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
 });
 
@@ -852,7 +852,7 @@ test("the Account confirms in the Form list and deletes a Form with its Question
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto(publicHref ?? "/");
   await page.getByLabel(/Your nickname/).fill("Ada");
-  await page.getByRole("button", { name: "Send Submission" }).click();
+  await page.getByRole("button", { name: "Send response" }).click();
   await expect(page.getByText("Thanks, your response has been sent.", { exact: true })).toBeVisible();
 
   await signIn(page);
@@ -871,7 +871,7 @@ test("the Account confirms in the Form list and deletes a Form with its Question
   await signIn(page);
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 
-  // Delete from the Form list asks to confirm, in the rebuilt Naya look.
+  // Delete from the Form list asks to confirm, in the editorial look.
   await page
     .getByRole("listitem")
     .filter({ hasText: title })
@@ -886,7 +886,7 @@ test("the Account confirms in the Form list and deletes a Form with its Question
   expect(await background(page.locator(".confirm-surface"))).toBe("rgb(255, 255, 255)");
   const confirm = page.getByRole("button", { name: "Delete Form" });
   const confirmBox = await confirm.boundingBox();
-  expect(confirmBox?.height).toBeGreaterThanOrEqual(56);
+  expect(confirmBox?.height).toBeGreaterThanOrEqual(44);
   expect(await background(confirm)).toBe("rgb(159, 18, 57)");
 
   // Cancelling keeps the Form, its Questions and its public link.
@@ -921,7 +921,7 @@ test("the Account confirms in the Form list and deletes a Form with its Question
   await expect(page.getByText("This page is not here.")).toBeVisible();
   await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
   await expect(page.getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Send Submission" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send response" })).toHaveCount(0);
 });
 
 test("adding a Question kind this ticket does not offer is refused, not silently dropped", async ({
@@ -940,4 +940,97 @@ test("adding a Question kind this ticket does not offer is refused, not silently
   await expect(page.getByRole("list", { name: "Questions" }).locator(":scope > li")).toHaveCount(
     4,
   );
+});
+
+test("a refused response keeps answers out of the URL and links each error to its field", async ({
+  page,
+}) => {
+  await page.goto("/f/contact-us");
+  await page.getByRole("button", { name: "Send response" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
+  expect(page.url()).not.toContain("q-name");
+  expect(page.url()).not.toContain("q-email");
+
+  const name = page.getByLabel("Your name");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  const nameErrorId = await name.getAttribute("aria-describedby");
+  expect(nameErrorId).toBeTruthy();
+  await expect(page.locator(`#${nameErrorId}`)).toContainText("This question needs an answer.");
+
+  // A second refusal keeps the typed answers (in the store, not the URL),
+  // and marks only the field that is actually wrong.
+  await name.fill("Ada Lovelace");
+  await page.getByLabel("Your message").fill("Please send the spring catalog.");
+  await page.getByLabel("Your email").fill("not-an-email");
+  await page.getByRole("button", { name: "Send response" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
+  expect(page.url()).not.toContain("Ada");
+  expect(page.url()).not.toContain("not-an-email");
+  await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+  await expect(page.getByLabel("Your message")).toHaveValue("Please send the spring catalog.");
+  await expect(page.getByLabel("Your email")).toHaveValue("not-an-email");
+  await expect(page.getByLabel("Your name")).not.toHaveAttribute("aria-invalid", "true");
+
+  const email = page.getByLabel("Your email");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  const emailErrorId = await email.getAttribute("aria-describedby");
+  expect(emailErrorId).toBeTruthy();
+  await expect(page.locator(`#${emailErrorId}`)).toContainText(
+    "This answer is not an email address.",
+  );
+});
+
+test("a malformed refusal token is harmless, and responses carry security headers", async ({
+  request,
+}) => {
+  const malformed = await request.get("/f/contact-us?refused=q-name.toString");
+  expect(malformed.status()).toBe(200);
+  expect(await malformed.text()).not.toContain("This Submission was not sent");
+
+  const root = await request.get("/");
+  expect(root.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(root.headers()["x-frame-options"]).toBe("DENY");
+  expect(root.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(root.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(root.headers()["x-powered-by"]).toBeUndefined();
+});
+
+test("the phone layout has no horizontal overflow and puts adding before editing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Forms" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+
+  await page.getByRole("link", { name: "Contact us" }).click();
+  await expect(page.getByRole("heading", { name: "Contact us" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+
+  const add = await page.getByRole("button", { name: "Add Short text question" }).boundingBox();
+  const firstQuestion = await page
+    .getByRole("list", { name: "Questions" })
+    .locator(":scope > li")
+    .first()
+    .boundingBox();
+  expect(add?.y ?? Infinity).toBeLessThan(firstQuestion?.y ?? 0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/f/contact-us");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Send response" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your response wasn’t sent");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
 });

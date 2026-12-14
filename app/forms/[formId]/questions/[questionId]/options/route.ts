@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { addOption, currentAccount } from "@/lib/service";
-import { redirectTo } from "@/lib/session";
+import { refusedTo, redirectTo, savedTo } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -14,9 +14,9 @@ export async function POST(
   const { formId, questionId } = await params;
   if (!addOption(formId, questionId)) {
     return NextResponse.redirect(
-      redirectTo(request, `/forms/${formId}`, "?refused=question"),
+      refusedTo(request, `/forms/${formId}`, "question", `question-${questionId}`),
       303,
     );
   }
-  return NextResponse.redirect(redirectTo(request, `/forms/${formId}`), 303);
+  return NextResponse.redirect(savedTo(request, `/forms/${formId}`, `question-${questionId}`), 303);
 }

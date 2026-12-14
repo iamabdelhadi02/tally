@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { submitSubmission } from "@/lib/service";
+import { saveSubmissionDraft, submitSubmission } from "@/lib/service";
 import { redirectTo } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -21,22 +21,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ for
     return NextResponse.redirect(redirectTo(request, "/"), 303);
   }
   if (!outcome.ok) {
-    // Carry the typed answers back so a refusal does not make the
-    // Respondent retype everything. Values ride in the query string and
-    // are dropped if they would make the address unwieldy.
-    const search = new URLSearchParams();
-    for (const refusal of outcome.refusals) {
-      search.append("refused", `${refusal.questionId}.${refusal.reason}`);
-    }
+    // Keep the typed answers for this one page load, but only an opaque
+    // draft token travels in the address.
+    const typed: Record<string, string> = {};
     for (const [name, value] of formData.entries()) {
-      if (typeof value === "string" && value !== "") search.append(name, value);
+      if (typeof value === "string" && value !== "" && !Object.hasOwn(typed, name)) {
+        typed[name] = value;
+      }
     }
-    const query = search.toString().length > 6000
-      ? outcome.refusals
-          .map((refusal) => `refused=${encodeURIComponent(`${refusal.questionId}.${refusal.reason}`)}`)
-          .join("&")
-      : search.toString();
-    return NextResponse.redirect(redirectTo(request, `/f/${formId}`, `?${query}`), 303);
+    const draftId = saveSubmissionDraft(formId, { values: typed, refusals: outcome.refusals });
+    const destination = draftId
+      ? redirectTo(request, `/f/${formId}`, `?refused=${draftId}`)
+      : redirectTo(request, `/f/${formId}`);
+    return NextResponse.redirect(destination, 303);
   }
 
   return NextResponse.redirect(

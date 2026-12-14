@@ -9,3 +9,6 @@ playwright/.cache
 .DS_Store
 .env
 .env*.local
+
+# Local audit evidence and working notes — kept out of the client repo
+audit/

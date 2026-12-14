@@ -14,5 +14,5 @@ export async function POST(request: Request) {
   if (!id) {
     return NextResponse.redirect(redirectTo(request, "/forms/new", "?refused=title"), 303);
   }
-  return NextResponse.redirect(redirectTo(request, `/forms/${id}`), 303);
+  return NextResponse.redirect(redirectTo(request, `/forms/${id}`, "?saved=created"), 303);
 }

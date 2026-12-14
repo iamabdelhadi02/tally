@@ -5,7 +5,11 @@ import { hashPassword } from "./passwords";
 
 const SEED_VERSION = "1";
 
-const dataDir = path.join(process.cwd(), "data");
+// The demo store lives in data/; the e2e suite points TALLY_DATA_DIR at a
+// throwaway directory so a test run can never touch the handed-over state.
+const dataDir = process.env.TALLY_DATA_DIR
+  ? path.resolve(process.cwd(), process.env.TALLY_DATA_DIR)
+  : path.join(process.cwd(), "data");
 const dbPath = path.join(dataDir, "service.sqlite");
 const versionPath = path.join(dataDir, "seed-version");
 
@@ -84,6 +88,15 @@ function openDb() {
       question_id TEXT NOT NULL REFERENCES question(id),
       value TEXT NOT NULL
     );
+
+    -- A refused Submission's typed answers live here for one page load,
+    -- never in the URL. Rows are deleted as soon as they are read.
+    CREATE TABLE IF NOT EXISTS submission_draft (
+      id TEXT PRIMARY KEY,
+      form_id TEXT NOT NULL REFERENCES form(id),
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   const count = db.prepare("SELECT COUNT(*) AS n FROM account").get() as { n: number };
@@ -106,8 +119,11 @@ function seed(db: DatabaseSync) {
     "INSERT INTO answer (id, submission_id, question_id, value) VALUES (?, ?, ?, ?)",
   );
 
+  const seedEmail = (process.env.SEED_EMAIL ?? "reviewer@tally.test").trim().toLowerCase();
+  const seedPassword = process.env.SEED_PASSWORD ?? "pearl-review";
+
   db.exec("BEGIN");
-  account.run("account-reviewer", "reviewer@tally.test", hashPassword("pearl-review"));
+  account.run("account-reviewer", seedEmail, hashPassword(seedPassword));
   form.run("contact-us", "Contact us");
 
   question.run("q-name", "contact-us", 1, "Your name", "short_text", 1);
@@ -125,22 +141,22 @@ function seed(db: DatabaseSync) {
   block.run("ty-4", "contact-us", 4, "break", null, null);
   block.run("ty-5", "contact-us", 5, "text", "We'll be in touch today!", null);
 
-  submission.run("sub-priya", "contact-us", "2026-11-02T09:15:00.000Z");
-  answer.run("a-priya-name", "sub-priya", "q-name", "Priya Shah");
-  answer.run("a-priya-message", "sub-priya", "q-message", "I found a typo on the pricing section.");
-  answer.run("a-priya-heard", "sub-priya", "q-heard", "A friend");
-  answer.run("a-priya-email", "sub-priya", "q-email", "priya@example.com");
+  submission.run("sub-4c9d7a0e-2f13-4e8a-9b61-0c7d5e33a1f2", "contact-us", "2026-11-02T09:15:00.000Z");
+  answer.run("a-2f8e4c1b-9a63-4d71-b5e0-7c1d3a8f6e92", "sub-4c9d7a0e-2f13-4e8a-9b61-0c7d5e33a1f2", "q-name", "Priya Shah");
+  answer.run("a-7a3c9e5d-1f24-4b86-a0c9-3d5e8f2b1a64", "sub-4c9d7a0e-2f13-4e8a-9b61-0c7d5e33a1f2", "q-message", "I found a typo on the pricing section.");
+  answer.run("a-4d6b1f8a-5c93-4e27-9a74-8b2f0c6d3e15", "sub-4c9d7a0e-2f13-4e8a-9b61-0c7d5e33a1f2", "q-heard", "A friend");
+  answer.run("a-8e2f6c3d-7a14-4b59-b1d0-5f9c3a7e2d68", "sub-4c9d7a0e-2f13-4e8a-9b61-0c7d5e33a1f2", "q-email", "priya@example.com");
 
-  submission.run("sub-jonas", "contact-us", "2026-11-20T14:40:00.000Z");
-  answer.run("a-jonas-name", "sub-jonas", "q-name", "Jonas Keller");
-  answer.run("a-jonas-message", "sub-jonas", "q-message", "Can you call me tomorrow morning?");
-  answer.run("a-jonas-heard", "sub-jonas", "q-heard", "Web search");
-  answer.run("a-jonas-email", "sub-jonas", "q-email", "jonas@example.com");
+  submission.run("sub-91a6f2d4-7c3b-4a95-8e06-5d2b1f4c8a73", "contact-us", "2026-11-20T14:40:00.000Z");
+  answer.run("a-1c9e7b4a-3d85-4f62-8a1c-6e2d9f3b7c05", "sub-91a6f2d4-7c3b-4a95-8e06-5d2b1f4c8a73", "q-name", "Jonas Keller");
+  answer.run("a-5b3d8f1c-6e24-4a79-9c0d-2f7a1e6b3d84", "sub-91a6f2d4-7c3b-4a95-8e06-5d2b1f4c8a73", "q-message", "Can you call me tomorrow morning?");
+  answer.run("a-9f4a2c6e-7b31-4d85-a6c9-1e3d8b5f2a07", "sub-91a6f2d4-7c3b-4a95-8e06-5d2b1f4c8a73", "q-heard", "Web search");
+  answer.run("a-3e7b5a1d-8c42-4f96-b4d1-7a2c6e9f3b50", "sub-91a6f2d4-7c3b-4a95-8e06-5d2b1f4c8a73", "q-email", "jonas@example.com");
 
-  submission.run("sub-samira", "contact-us", "2026-12-01T11:05:00.000Z");
-  answer.run("a-samira-name", "sub-samira", "q-name", "Samira Benali");
-  answer.run("a-samira-message", "sub-samira", "q-message", "We would like a quote for the spring catalog.");
-  answer.run("a-samira-heard", "sub-samira", "q-heard", "Social media");
-  answer.run("a-samira-email", "sub-samira", "q-email", "samira@example.com");
+  submission.run("sub-b7e3c5a1-6d24-4f8e-a39c-1e7042b8d6c5", "contact-us", "2026-12-01T11:05:00.000Z");
+  answer.run("a-6d1f9b3c-4a75-4e28-8c0d-5b2e7a1f9c36", "sub-b7e3c5a1-6d24-4f8e-a39c-1e7042b8d6c5", "q-name", "Samira Benali");
+  answer.run("a-2a8c4e7f-5d13-4b96-a0e2-9c3f6b1d8a47", "sub-b7e3c5a1-6d24-4f8e-a39c-1e7042b8d6c5", "q-message", "We would like a quote for the spring catalog.");
+  answer.run("a-7c5e1a9d-3f82-4b64-9d0a-6e2b8f4c1a53", "sub-b7e3c5a1-6d24-4f8e-a39c-1e7042b8d6c5", "q-heard", "Social media");
+  answer.run("a-4b9d2f6e-1a37-4c85-b7e0-8f3a5c1d6e92", "sub-b7e3c5a1-6d24-4f8e-a39c-1e7042b8d6c5", "q-email", "samira@example.com");
   db.exec("COMMIT");
 }

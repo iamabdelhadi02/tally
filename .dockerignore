@@ -1,0 +1,14 @@
+.git
+.gitignore
+.next
+node_modules
+data
+data-e2e
+test-results
+playwright-report
+audit
+.sandcastle
+session-logs
+*.tsbuildinfo
+.env*
+.DS_Store

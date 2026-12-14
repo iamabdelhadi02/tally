@@ -137,10 +137,25 @@ export function readForm(formId: string) {
   return { id: form.id, title: form.title, questions, thankYou, submissions };
 }
 
-export function listForms() {
+export type FormSummary = {
+  id: string;
+  title: string;
+  questionCount: number;
+  submissionCount: number;
+  lastSubmissionAt: string | null;
+};
+
+export function listForms(): FormSummary[] {
   return getDb()
-    .prepare("SELECT id, title FROM form ORDER BY title COLLATE NOCASE")
-    .all() as { id: string; title: string }[];
+    .prepare(
+      `SELECT f.id, f.title,
+        (SELECT COUNT(*) FROM question q WHERE q.form_id = f.id) AS questionCount,
+        (SELECT COUNT(*) FROM submission s WHERE s.form_id = f.id) AS submissionCount,
+        (SELECT MAX(s.created_at) FROM submission s WHERE s.form_id = f.id) AS lastSubmissionAt
+       FROM form f
+       ORDER BY f.title COLLATE NOCASE`,
+    )
+    .all() as FormSummary[];
 }
 
 // A Single choice keeps at least this many Options, while the Account
@@ -191,6 +206,7 @@ export function deleteForm(formId: string): boolean {
     db.prepare("DELETE FROM option WHERE question_id IN (SELECT id FROM question WHERE form_id = ?)").run(
       formId,
     );
+    db.prepare("DELETE FROM submission_draft WHERE form_id = ?").run(formId);
     db.prepare("DELETE FROM submission WHERE form_id = ?").run(formId);
     db.prepare("DELETE FROM question WHERE form_id = ?").run(formId);
     removed = db.prepare("DELETE FROM form WHERE id = ?").run(formId).changes > 0;
@@ -458,6 +474,76 @@ export type SubmissionRefusal = {
 export type SubmissionOutcome =
   | { ok: true; submissionId: string }
   | { ok: false; refusals: SubmissionRefusal[] };
+
+export type SubmissionDraft = {
+  values: Record<string, string>;
+  refusals: SubmissionRefusal[];
+};
+
+const DRAFT_TTL_MS = 10 * 60 * 1000;
+
+// A refused Submission redirects with only this opaque token. The typed
+// answers and refusal reasons wait in the store for one page load, so
+// personal answers never appear in browser history, logs or Referer.
+export function saveSubmissionDraft(formId: string, draft: SubmissionDraft): string | null {
+  if (!formExists(formId)) return null;
+  const db = getDb();
+  const id = `draft-${crypto.randomUUID()}`;
+  const now = new Date();
+  db.prepare("DELETE FROM submission_draft WHERE created_at < ?").run(
+    new Date(now.getTime() - DRAFT_TTL_MS).toISOString(),
+  );
+  db.prepare(
+    "INSERT INTO submission_draft (id, form_id, payload, created_at) VALUES (?, ?, ?, ?)",
+  ).run(id, formId, JSON.stringify(draft), now.toISOString());
+  return id;
+}
+
+export function takeSubmissionDraft(formId: string, draftId: string): SubmissionDraft | null {
+  if (!/^draft-[0-9a-f-]{36}$/.test(draftId)) return null;
+  const db = getDb();
+  const row = db
+    .prepare("SELECT payload FROM submission_draft WHERE id = ? AND form_id = ?")
+    .get(draftId, formId) as { payload: string } | undefined;
+  if (!row) return null;
+  db.prepare("DELETE FROM submission_draft WHERE id = ? AND form_id = ?").run(draftId, formId);
+  try {
+    const parsed = JSON.parse(row.payload) as Partial<SubmissionDraft>;
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.refusals)) return null;
+    const values: Record<string, string> = {};
+    if (parsed.values && typeof parsed.values === "object") {
+      for (const [key, value] of Object.entries(parsed.values)) {
+        if (typeof value === "string") values[key] = value;
+      }
+    }
+    const refusals: SubmissionRefusal[] = [];
+    for (const entry of parsed.refusals) {
+      if (
+        entry &&
+        typeof entry === "object" &&
+        typeof entry.questionId === "string" &&
+        typeof entry.reason === "string" &&
+        Object.hasOwn(refusalReasons, entry.reason)
+      ) {
+        refusals.push({
+          questionId: entry.questionId,
+          reason: entry.reason as SubmissionRefusalReason,
+        });
+      }
+    }
+    return { values, refusals };
+  } catch {
+    return null;
+  }
+}
+
+const refusalReasons: Record<SubmissionRefusalReason, true> = {
+  required: true,
+  email: true,
+  choice: true,
+  options: true,
+  no_questions: true,
+};
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

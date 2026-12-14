@@ -1,5 +1,6 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { CopyLinkButton } from "@/components/copy-link";
 import { Icon, type IconName } from "@/components/icon";
 import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
@@ -13,6 +14,16 @@ import {
 } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ formId: string }>;
+}): Promise<Metadata> {
+  const { formId } = await params;
+  const form = readForm(formId);
+  return { title: form ? form.title : "Form" };
+}
 
 const kindLabel: Record<QuestionKind, string> = {
   short_text: "Short text",
@@ -28,9 +39,10 @@ const kindIcon: Record<QuestionKind, IconName> = {
   email: "email",
 };
 
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 function formatSubmitted(iso: string) {
   const date = new Date(iso);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
@@ -39,351 +51,548 @@ export default async function FormPage({
   searchParams,
 }: {
   params: Promise<{ formId: string }>;
-  searchParams: Promise<{ refused?: string }>;
+  searchParams: Promise<{ refused?: string; saved?: string }>;
 }) {
   if (!(await currentAccount())) redirect("/");
 
   const { formId } = await params;
-  const { refused } = await searchParams;
+  const { refused, saved } = await searchParams;
   const form = readForm(formId);
   if (!form) notFound();
 
+  const savedMessage =
+    saved === "created"
+      ? "Form created. Add your first question."
+      : saved
+        ? "Changes saved."
+        : null;
+
   return (
-    <Shell width="book">
-      <div className="book">
-      <div className="book-head">
-      <Link className="back-link" href="/forms">
-        <Icon name="back" />
-        Forms
-      </Link>
-      <h1 className="pushed-title">{form.title}</h1>
-      </div>
-      <div className="book-document">
-      <section className="block" aria-labelledby="questions-heading">
-        <h2 id="questions-heading">Questions</h2>
-        {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
-        {refused === "question" ? (
-          <RefusalAlert message="That Question was not added." />
+    <Shell width="book" current="section">
+      <header className="editor-head">
+        <div className="editor-title-row">
+          <div className="editor-title-block">
+            <h1 className="sr-only">{form.title}</h1>
+            <form
+              className="title-form"
+              method="post"
+              action={`/forms/${form.id}/update`}
+              noValidate
+            >
+              <label className="title-field">
+                <span className="title-caption">Form title</span>
+                <input
+                  id={`form-title-${form.id}`}
+                  className="title-input"
+                  name="title"
+                  type="text"
+                  autoComplete="off"
+                  defaultValue={form.title}
+                  aria-invalid={refused === "title" || undefined}
+                  aria-describedby={refused === "title" ? "form-title-error" : undefined}
+                />
+              </label>
+              <button className="btn btn-quiet title-save" type="submit">
+                <Icon name="check" />
+                Save Form
+              </button>
+            </form>
+          </div>
+          <a
+            className="btn btn-secondary editor-open"
+            href={`/f/${form.id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open form
+            <Icon name="arrow-up-right" />
+          </a>
+        </div>
+
+        <div className="editor-meta">
+          <span className="live-pill">
+            <span className="status-dot" aria-hidden="true" />
+            Live
+          </span>
+          <a className="public-link" href={`/f/${form.id}`}>
+            <Icon name="link" />
+            <span>/f/{form.id}</span>
+          </a>
+          <CopyLinkButton path={`/f/${form.id}`} />
+          <span className="editor-meta-sep" aria-hidden="true" />
+          <span className="editor-meta-item">
+            <strong>{form.questions.length}</strong>{" "}
+            {form.questions.length === 1 ? "question" : "questions"}
+          </span>
+          <span className="editor-meta-item">
+            <strong>{form.submissions.length}</strong>{" "}
+            {form.submissions.length === 1 ? "submission" : "submissions"}
+          </span>
+        </div>
+
+        {refused === "title" ? (
+          <p id="form-title-error" className="form-alert" role="alert">
+            <Icon name="alert" />
+            <span>A Form needs a title.</span>
+          </p>
         ) : null}
-        {refused === "min-options" ? (
-          <RefusalAlert
-            message={`A Single choice needs at least ${minOptions} Options.`}
-          />
+
+        {savedMessage ? (
+          <p className="toast" role="status">
+            <span className="toast-icon" aria-hidden="true">
+              <Icon name="check" />
+            </span>
+            {savedMessage}
+          </p>
         ) : null}
-        {refused === "option-label" ? (
-          <RefusalAlert message="An Option needs a label." />
-        ) : null}
-        <ol className="question-list" aria-label="Questions">
-          {form.questions.map((question, index) => (
-            <li className="question" key={question.id}>
-              <div className="question-heading">
-                <p className="kind-chip">
-                  <Icon name={kindIcon[question.kind]} />
-                  <span>{kindLabel[question.kind]}</span>
-                </p>
-                <p className="meta">
-                  <span>{question.required ? "Required" : "Not required"}</span>
-                </p>
-              </div>
-              <form
-                className="prompt-form"
-                method="post"
-                action={`/forms/${form.id}/questions/${question.id}/prompt`}
-              >
-                <label>
-                  Question prompt
-                  <input
-                    className="field"
-                    name="prompt"
-                    type="text"
-                    autoComplete="off"
-                    defaultValue={question.prompt}
-                  />
-                </label>
-                <button className="btn-secondary btn-quiet" type="submit">
-                  Save prompt
-                </button>
-              </form>
-              <div className="question-controls">
-                <form
-                  method="post"
-                  action={`/forms/${form.id}/questions/${question.id}/required`}
-                >
-                  <input
-                    type="hidden"
-                    name="required"
-                    value={question.required ? "false" : "true"}
-                  />
-                  <button className="btn-secondary btn-quiet" type="submit">
-                    {question.required ? "Mark not required" : "Mark required"}
+      </header>
+
+      <div className="editor-layout">
+        <aside className="editor-rail" aria-labelledby="add-question-heading">
+          <div className="add-panel">
+            <p className="add-kicker">Build</p>
+            <h2 id="add-question-heading" className="add-title">
+              Add a question
+            </h2>
+            <p className="add-copy">Pick a kind. It lands at the end of the page, ready to edit.</p>
+            <div className="add-grid">
+              {addableKinds.map((kind) => (
+                <form key={kind} method="post" action={`/forms/${form.id}/questions`}>
+                  <input type="hidden" name="kind" value={kind} />
+                  <button
+                    className="add-kind"
+                    type="submit"
+                    aria-label={`Add ${kindLabel[kind]} question`}
+                  >
+                    <span className="add-kind-icon" aria-hidden="true">
+                      <Icon name={kindIcon[kind]} />
+                    </span>
+                    <span className="add-kind-label">{kindLabel[kind]}</span>
                   </button>
                 </form>
-                {(["earlier", "later"] as const).map((direction) => (
-                  <form
-                    key={direction}
-                    method="post"
-                    action={`/forms/${form.id}/questions/${question.id}/move`}
-                  >
-                    <input type="hidden" name="direction" value={direction} />
-                    <button
-                      className="btn-secondary btn-quiet"
-                      type="submit"
-                      disabled={
-                        direction === "earlier"
-                          ? index === 0
-                          : index === form.questions.length - 1
+              ))}
+            </div>
+            <p className="add-foot">You can reorder or remove questions at any time.</p>
+          </div>
+        </aside>
+
+        <div className="editor-main">
+          <nav className="editor-tabs" aria-label="Jump to a form section">
+            <a className="editor-tab" href="#questions">
+              <span>Questions</span>
+              <span className="tab-count">{form.questions.length}</span>
+            </a>
+            <a className="editor-tab" href="#thank-you">
+              <span>Thank-you page</span>
+            </a>
+            <a className="editor-tab" href="#submissions">
+              <span>Submissions</span>
+              <span className="tab-count">{form.submissions.length}</span>
+            </a>
+          </nav>
+
+          <section id="questions" className="editor-section" aria-labelledby="questions-heading">
+            <div className="section-head">
+              <div>
+                <h2 id="questions-heading" className="section-title">
+                  Questions
+                </h2>
+                <p className="section-note">The page your respondent fills in, in this order.</p>
+              </div>
+              <span className="section-count">
+                {form.questions.length} {form.questions.length === 1 ? "question" : "questions"}
+              </span>
+            </div>
+
+            {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
+            {refused === "question" ? (
+              <RefusalAlert message="That Question was not added." />
+            ) : null}
+            {refused === "min-options" ? (
+              <RefusalAlert message={`A Single choice needs at least ${minOptions} Options.`} />
+            ) : null}
+            {refused === "option-label" ? <RefusalAlert message="An Option needs a label." /> : null}
+
+            <ol className="question-list" aria-label="Questions">
+              {form.questions.map((question, index) => (
+                <li className="question" key={question.id} id={`question-${question.id}`}>
+                  <div className="question-head">
+                    <span className="question-index" aria-hidden="true">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="kind-chip">
+                      <Icon name={kindIcon[question.kind]} />
+                      <span>{kindLabel[question.kind]}</span>
+                    </span>
+                    <span
+                      className={
+                        question.required ? "req-state req-state--on" : "req-state"
                       }
                     >
-                      <Icon name={direction === "earlier" ? "up" : "down"} />
-                      Move {direction}
+                      {question.required ? "Required" : "Not required"}
+                    </span>
+                  </div>
+
+                  <form
+                    className="prompt-form"
+                    method="post"
+                    action={`/forms/${form.id}/questions/${question.id}/prompt`}
+                  >
+                    <label className="field-group prompt-field">
+                      <span className="field-label">Question prompt</span>
+                      <input
+                        className="field prompt-input"
+                        name="prompt"
+                        type="text"
+                        autoComplete="off"
+                        defaultValue={question.prompt}
+                      />
+                    </label>
+                    <button className="btn btn-quiet prompt-save" type="submit">
+                      <Icon name="check" />
+                      Save prompt
                     </button>
                   </form>
-                ))}
-                <form method="post" action={`/forms/${form.id}/questions/${question.id}/remove`}>
-                  <button className="btn-secondary btn-quiet delete-button" type="submit">
-                    <Icon name="trash" />
-                    Remove question
-                  </button>
-                </form>
+
+                  {question.kind === "single_choice" ? (
+                    <div className="options-block">
+                      <ul className="choice-list" aria-label="Options">
+                        {question.options.map((option, optionIndex) => (
+                          <li className="option-row" key={option.id}>
+                            <span className="option-letter" aria-hidden="true">
+                              {String.fromCharCode(65 + optionIndex)}
+                            </span>
+                            <form
+                              className="option-form"
+                              method="post"
+                              action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/label`}
+                            >
+                              <label className="option-label-field">
+                                <span className="sr-only">Option label</span>
+                                <input
+                                  className="field option-input"
+                                  name="label"
+                                  type="text"
+                                  autoComplete="off"
+                                  defaultValue={option.label}
+                                />
+                              </label>
+                              <button className="btn btn-quiet option-save" type="submit">
+                                <Icon name="check" />
+                                Save option
+                              </button>
+                            </form>
+                            <form
+                              method="post"
+                              action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/remove`}
+                            >
+                              <button
+                                className="btn btn-quiet btn-option-remove"
+                                type="submit"
+                              >
+                                <Icon name="trash" />
+                                Remove option
+                              </button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                      <form
+                        className="add-option-row"
+                        method="post"
+                        action={`/forms/${form.id}/questions/${question.id}/options`}
+                      >
+                        <button className="btn btn-secondary btn-small" type="submit">
+                          <Icon name="plus" />
+                          Add Option
+                        </button>
+                        <span className="options-hint">A Single choice needs at least two.</span>
+                      </form>
+                    </div>
+                  ) : null}
+
+                  <div className="question-controls" role="group" aria-label="Question actions">
+                    <form
+                      method="post"
+                      action={`/forms/${form.id}/questions/${question.id}/required`}
+                    >
+                      <input
+                        type="hidden"
+                        name="required"
+                        value={question.required ? "false" : "true"}
+                      />
+                      <button className="btn btn-quiet q-action" type="submit">
+                        {question.required ? "Mark not required" : "Mark required"}
+                      </button>
+                    </form>
+                    {(["earlier", "later"] as const).map((direction) => (
+                      <form
+                        key={direction}
+                        method="post"
+                        action={`/forms/${form.id}/questions/${question.id}/move`}
+                      >
+                        <input type="hidden" name="direction" value={direction} />
+                        <button
+                          className="btn btn-quiet q-action"
+                          type="submit"
+                          disabled={
+                            direction === "earlier"
+                              ? index === 0
+                              : index === form.questions.length - 1
+                          }
+                        >
+                          <Icon name={direction === "earlier" ? "up" : "down"} />
+                          Move {direction}
+                        </button>
+                      </form>
+                    ))}
+                    <form
+                      className="question-remove"
+                      method="post"
+                      action={`/forms/${form.id}/questions/${question.id}/remove`}
+                    >
+                      <button className="btn btn-quiet q-action q-action--danger" type="submit">
+                        <Icon name="trash" />
+                        Remove question
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {form.questions.length === 0 ? (
+              <div className="empty-panel">
+                <span className="empty-icon" aria-hidden="true">
+                  <Icon name="plus" />
+                </span>
+                <h3>Your form is a blank page.</h3>
+                <p>Add a question from the panel, and it will appear here.</p>
               </div>
-              {question.kind === "single_choice" ? (
-                <>
-                  <ul className="choice-list" aria-label="Options">
-                    {question.options.map((option) => (
-                      <li className="choice-card option-row" key={option.id}>
-                        <span className="choice-mark" aria-hidden="true" />
+            ) : null}
+          </section>
+
+          <section id="thank-you" className="editor-section" aria-labelledby="thanks-heading">
+            <div className="section-head">
+              <div>
+                <h2 id="thanks-heading" className="section-title">
+                  Thank-you page
+                </h2>
+                <p className="section-note">The only page a respondent sees after they send.</p>
+              </div>
+              <span className="section-count">
+                {form.thankYou.length > 0 ? "Custom page" : "Default message"}
+              </span>
+            </div>
+
+            {refused === "thank-you-text" ? (
+              <RefusalAlert message="A Thank-you page needs some text." />
+            ) : null}
+            {refused === "thank-you" ? (
+              <RefusalAlert message="That Thank-you page change was not saved." />
+            ) : null}
+
+            <div className="thanks-studio paper-card">
+              <div className="thanks-preview">
+                <p className="preview-caption">
+                  <span className="status-dot" aria-hidden="true" />
+                  Respondent preview
+                </p>
+                <div className="thanks-preview-canvas">
+                  <ThankYouBlocks blocks={form.thankYou} />
+                </div>
+              </div>
+
+              <div className="thanks-editor">
+                <div className="thanks-editor-head">
+                  <h3>Write the page</h3>
+                  <p>Mix your own words with the answers a respondent gave.</p>
+                </div>
+
+                {form.thankYou.length > 0 ? (
+                  <ol className="thanks-blocks" aria-label="Thank-you page blocks">
+                    {form.thankYou.map((block) => (
+                      <li className="thanks-block" key={block.id}>
+                        {block.kind === "text" ? (
+                          <form
+                            className="thanks-block-form"
+                            method="post"
+                            action={`/forms/${form.id}/thank-you/text/${block.id}`}
+                          >
+                            <label className="field-group">
+                              <span className="field-label">Thank-you text</span>
+                              <input
+                                className="field"
+                                name="text"
+                                type="text"
+                                autoComplete="off"
+                                defaultValue={block.text}
+                              />
+                            </label>
+                            <button className="btn btn-quiet thanks-block-save" type="submit">
+                              <Icon name="check" />
+                              Save text
+                            </button>
+                          </form>
+                        ) : block.kind === "mention" ? (
+                          <p className="thanks-block-note">
+                            <span className="thanks-block-kind">Mention</span>
+                            <span className="mention">{block.prompt}</span>
+                          </p>
+                        ) : (
+                          <p className="thanks-block-note">
+                            <span className="thanks-block-kind">Line break</span>
+                          </p>
+                        )}
                         <form
-                          className="option-form"
                           method="post"
-                          action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/label`}
+                          action={`/forms/${form.id}/thank-you/${block.id}/remove`}
                         >
-                          <label>
-                            Option label
-                            <input
-                              className="field"
-                              name="label"
-                              type="text"
-                              autoComplete="off"
-                              defaultValue={option.label}
-                            />
-                          </label>
-                          <button className="btn-secondary btn-quiet" type="submit">
-                            Save option
-                          </button>
-                        </form>
-                        <form
-                          method="post"
-                          action={`/forms/${form.id}/questions/${question.id}/options/${option.id}/remove`}
-                        >
-                          <button className="text-button delete-button" type="submit">
-                            Remove option
+                          <button
+                            className="btn btn-quiet q-action q-action--danger thanks-block-remove"
+                            type="submit"
+                          >
+                            <Icon name="trash" />
+                            Remove block
                           </button>
                         </form>
                       </li>
                     ))}
-                  </ul>
+                  </ol>
+                ) : null}
+
+                <div className="thanks-add">
                   <form
-                    className="add-option-row"
+                    className="thanks-text-form"
                     method="post"
-                    action={`/forms/${form.id}/questions/${question.id}/options`}
+                    action={`/forms/${form.id}/thank-you/text`}
                   >
-                    <button className="btn-secondary btn-quiet" type="submit">
-                      Add Option
-                    </button>
-                  </form>
-                </>
-              ) : (
-                <div
-                  className={
-                    question.kind === "long_text"
-                      ? "field field-long answer-preview"
-                      : "field answer-preview"
-                  }
-                  aria-hidden="true"
-                />
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
-      </div>
-      <aside className="book-side">
-      <section className="block" aria-labelledby="title-heading">
-        <h2 id="title-heading">Title</h2>
-        {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
-        <form
-          className="surface editor-form"
-          method="post"
-          action={`/forms/${form.id}/update`}
-          noValidate
-        >
-          <label>
-            Form title
-            <input
-              className="field"
-              name="title"
-              type="text"
-              autoComplete="off"
-              defaultValue={form.title}
-            />
-          </label>
-          <button className="btn" type="submit">
-            Save Form
-          </button>
-        </form>
-      </section>
-      <section className="block" aria-labelledby="public-link-heading">
-        <h2 id="public-link-heading">Public link</h2>
-        <a className="public-link" href={`/f/${form.id}`}>
-          <Icon name="link" />
-          /f/{form.id}
-        </a>
-      </section>
-      <div className="add-question-row" aria-label="Add a Question">
-        {addableKinds.map((kind) => (
-          <form key={kind} method="post" action={`/forms/${form.id}/questions`}>
-            <input type="hidden" name="kind" value={kind} />
-            <button className="btn-secondary add-kind" type="submit">
-              <Icon name={kindIcon[kind]} />
-              Add {kindLabel[kind]} question
-            </button>
-          </form>
-        ))}
-      </div>
-      </aside>
-      <div className="book-rest">
-      <section className="block" aria-labelledby="thanks-heading">
-        <h2 id="thanks-heading">Thank-you page</h2>
-        {refused === "thank-you-text" ? (
-          <RefusalAlert message="A Thank-you page needs some text." />
-        ) : null}
-        {refused === "thank-you" ? (
-          <RefusalAlert message="That Thank-you page change was not saved." />
-        ) : null}
-        <div className="thanks">
-          <ThankYouBlocks blocks={form.thankYou} />
-        </div>
-        {form.thankYou.length > 0 ? (
-          <ol className="thanks-blocks" aria-label="Thank-you page blocks">
-            {form.thankYou.map((block) => (
-              <li className="thanks-block" key={block.id}>
-                {block.kind === "text" ? (
-                  <form
-                    className="prompt-form thanks-block-form"
-                    method="post"
-                    action={`/forms/${form.id}/thank-you/text/${block.id}`}
-                  >
-                    <label>
-                      Thank-you text
+                    <label className="field-group">
+                      <span className="field-label">Thank-you page text</span>
                       <input
                         className="field"
                         name="text"
                         type="text"
                         autoComplete="off"
-                        defaultValue={block.text}
+                        placeholder="e.g. Thanks for reaching out."
                       />
                     </label>
-                    <button className="btn-secondary btn-quiet" type="submit">
-                      Save text
+                    <button className="btn btn-secondary btn-small" type="submit">
+                      <Icon name="plus" />
+                      Add text to Thank-you page
                     </button>
                   </form>
-                ) : block.kind === "mention" ? (
-                  <p className="thanks-block-note">
-                    Mention: <span className="mention">{block.prompt}</span>
-                  </p>
-                ) : (
-                  <p className="thanks-block-note">Line break</p>
-                )}
-                <form
-                  method="post"
-                  action={`/forms/${form.id}/thank-you/${block.id}/remove`}
-                >
-                  <button className="btn-secondary btn-quiet delete-button" type="submit">
-                    Remove block
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        <div className="surface editor-form thanks-editor">
-          <form
-            className="prompt-form thanks-block-form"
-            method="post"
-            action={`/forms/${form.id}/thank-you/text`}
-          >
-            <label>
-              Thank-you page text
-              <input className="field" name="text" type="text" autoComplete="off" />
-            </label>
-            <button className="btn-secondary btn-quiet" type="submit">
-              Add text to Thank-you page
-            </button>
-          </form>
-          {form.questions.length > 0 ? (
-            <div className="thanks-mentions">
-              <span className="thanks-mentions-label">Mention a Question</span>
-              {form.questions.map((question) => (
-                <form
-                  key={question.id}
-                  method="post"
-                  action={`/forms/${form.id}/thank-you/mention`}
-                >
-                  <input type="hidden" name="questionId" value={question.id} />
-                  <button className="btn-secondary btn-quiet" type="submit">
-                    Mention {question.prompt}
-                  </button>
-                </form>
-              ))}
-            </div>
-          ) : (
-            <p className="thanks-block-note">Add a Question to mention it here.</p>
-          )}
-          {form.thankYou.length > 0 ? (
-            <div className="thanks-mentions">
-              <form method="post" action={`/forms/${form.id}/thank-you/break`}>
-                <button className="btn-secondary btn-quiet" type="submit">
-                  Add line break to Thank-you page
-                </button>
-              </form>
-              <form method="post" action={`/forms/${form.id}/thank-you/remove-page`}>
-                <button className="btn-secondary btn-quiet delete-button" type="submit">
-                  Remove Thank-you page
-                </button>
-              </form>
-            </div>
-          ) : null}
-        </div>
-      </section>
-      <section className="block" aria-labelledby="submissions-heading">
-        <h2 id="submissions-heading">Submissions</h2>
-        <ol className="submission-list" aria-label="Submissions">
-          {form.submissions.map((submission) => (
-            <li className="submission" key={submission.id}>
-              <div className="submission-heading">
-                <time dateTime={submission.createdAt}>{formatSubmitted(submission.createdAt)}</time>
-                <form
-                  method="post"
-                  action={`/forms/${form.id}/submissions/${submission.id}/delete`}
-                >
-                  <button className="text-button delete-button" type="submit">
-                    Delete
-                  </button>
-                </form>
+
+                  {form.questions.length > 0 ? (
+                    <div className="thanks-mentions">
+                      <span className="thanks-mentions-label">Mention a Question</span>
+                      <div className="mention-list">
+                        {form.questions.map((question) => (
+                          <form
+                            key={question.id}
+                            method="post"
+                            action={`/forms/${form.id}/thank-you/mention`}
+                          >
+                            <input type="hidden" name="questionId" value={question.id} />
+                            <button className="mention-button" type="submit">
+                              <Icon name="plus" />
+                              Mention {question.prompt}
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="thanks-mentions-empty">Add a Question to mention it here.</p>
+                  )}
+
+                  {form.thankYou.length > 0 ? (
+                    <div className="thanks-page-actions">
+                      <form method="post" action={`/forms/${form.id}/thank-you/break`}>
+                        <button className="btn btn-quiet q-action" type="submit">
+                          <Icon name="plus" />
+                          Add line break to Thank-you page
+                        </button>
+                      </form>
+                      <form method="post" action={`/forms/${form.id}/thank-you/remove-page`}>
+                        <button
+                          className="btn btn-quiet q-action q-action--danger"
+                          type="submit"
+                        >
+                          <Icon name="trash" />
+                          Remove Thank-you page
+                        </button>
+                      </form>
+                    </div>
+                  ) : null}
+                </div>
               </div>
-              <dl className="answers">
-                {submission.answers.map((answer) => (
-                  <div key={answer.prompt}>
-                    <dt>{answer.prompt}</dt>
-                    <dd>{answer.value}</dd>
+            </div>
+          </section>
+
+          <section
+            id="submissions"
+            className="editor-section"
+            aria-labelledby="submissions-heading"
+          >
+            <div className="section-head">
+              <div>
+                <h2 id="submissions-heading" className="section-title">
+                  Submissions
+                </h2>
+                <p className="section-note">Newest first. Every answer stays readable.</p>
+              </div>
+              <span className="section-count">
+                {form.submissions.length}{" "}
+                {form.submissions.length === 1 ? "submission" : "submissions"}
+              </span>
+            </div>
+
+            <ol className="submission-list" aria-label="Submissions">
+              {form.submissions.map((submission) => (
+                <li className="submission" key={submission.id}>
+                  <div className="submission-heading">
+                    <div className="submission-meta">
+                      <span className="submission-mark" aria-hidden="true">
+                        <Icon name="inbox" />
+                      </span>
+                      <time dateTime={submission.createdAt}>
+                        {formatSubmitted(submission.createdAt)}
+                      </time>
+                    </div>
+                    <form
+                      method="post"
+                      action={`/forms/${form.id}/submissions/${submission.id}/delete`}
+                    >
+                      <button className="btn btn-quiet q-action q-action--danger" type="submit">
+                        <Icon name="trash" />
+                        Delete
+                      </button>
+                    </form>
                   </div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ol>
-      </section>
-      </div>
+                  <dl className="answers">
+                    {submission.answers.map((answer) => (
+                      <div key={answer.questionId}>
+                        <dt>{answer.prompt}</dt>
+                        <dd>{answer.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ol>
+
+            {form.submissions.length === 0 ? (
+              <div className="empty-panel empty-panel--compact">
+                <span className="empty-icon" aria-hidden="true">
+                  <Icon name="inbox" />
+                </span>
+                <h3>No submissions yet.</h3>
+                <p>Share the public link and the first reply will land here.</p>
+              </div>
+            ) : null}
+          </section>
+        </div>
       </div>
     </Shell>
   );

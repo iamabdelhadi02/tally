@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
@@ -7,6 +8,8 @@ import { currentAccount } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Create a Form" };
+
 export default async function NewFormPage({
   searchParams,
 }: {
@@ -15,25 +18,52 @@ export default async function NewFormPage({
   if (!(await currentAccount())) redirect("/");
 
   const { refused } = await searchParams;
+  const showError = refused === "title";
 
   return (
-    <Shell>
-      <Link className="back-link" href="/forms">
-        <Icon name="back" />
-        Forms
-      </Link>
-      <h1 className="pushed-title">Create a Form</h1>
-      <p className="lede list-lede">Name it first. Questions come after it is saved.</p>
-      <form className="surface editor-form" method="post" action="/forms/create" noValidate>
-        {refused === "title" ? <RefusalAlert message="A Form needs a title." /> : null}
-        <label>
-          Form title
-          <input className="field" name="title" type="text" autoComplete="off" />
+    <Shell width="document" current="section">
+      <header className="page-head page-head--stack">
+        <div className="page-head-main">
+          <h1 className="page-title">Create a Form</h1>
+          <p className="page-lede">Start with a title. You’ll add the questions next.</p>
+        </div>
+      </header>
+
+      <form className="paper-card create-form" method="post" action="/forms/create" noValidate>
+        {showError ? <RefusalAlert message="A Form needs a title." /> : null}
+        <label className="field-group">
+          <span className="field-label">Form title</span>
+          <input
+            className="input input--title"
+            name="title"
+            type="text"
+            autoComplete="off"
+            placeholder="e.g. Contact us"
+            autoFocus
+            aria-invalid={showError || undefined}
+            aria-describedby={showError ? "create-title-error" : undefined}
+          />
         </label>
-        <button className="btn" type="submit">
-          Save Form
-        </button>
+        {showError ? (
+          <span id="create-title-error" className="sr-only">
+            A Form needs a title.
+          </span>
+        ) : null}
+        <div className="form-actions">
+          <button className="btn btn-primary" type="submit">
+            Save Form
+            <Icon name="arrow-right" />
+          </button>
+          <Link className="btn btn-quiet" href="/forms">
+            Cancel
+          </Link>
+        </div>
       </form>
+
+      <p className="form-hint">
+        <Icon name="pencil" />
+        You can rename it, add questions and share its public link as soon as it is saved.
+      </p>
     </Shell>
   );
 }

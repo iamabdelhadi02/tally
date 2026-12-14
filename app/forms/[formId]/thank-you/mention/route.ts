@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { addThankYouMention, currentAccount } from "@/lib/service";
-import { redirectTo } from "@/lib/session";
+import { refusedTo, redirectTo, savedTo } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -17,9 +17,9 @@ export async function POST(
   const added = addThankYouMention(formId, String(formData.get("questionId") ?? ""));
   if (!added) {
     return NextResponse.redirect(
-      redirectTo(request, `/forms/${formId}`, "?refused=thank-you"),
+      refusedTo(request, `/forms/${formId}`, "thank-you", "thank-you"),
       303,
     );
   }
-  return NextResponse.redirect(redirectTo(request, `/forms/${formId}`), 303);
+  return NextResponse.redirect(savedTo(request, `/forms/${formId}`, "thank-you"), 303);
 }
