@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { ThankYouBlocks } from "@/components/thank-you";
 import { Wordmark } from "@/components/wordmark";
-import { readSubmission } from "@/lib/service";
+import { readThankYouSubmission, resolveThankYou } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +18,10 @@ export default async function ThankYouPage({
   params: Promise<{ formId: string; submissionId: string }>;
 }) {
   const { formId, submissionId } = await params;
-  const found = readSubmission(formId, submissionId);
+  const found = readThankYouSubmission(formId, submissionId);
   if (!found) notFound();
-  const { form, submission } = found;
 
-  const answers = new Map(submission.answers.map((answer) => [answer.questionId, answer.value]));
+  const answers = new Map(found.submission.answers.map((answer) => [answer.questionId, answer.value]));
 
   return (
     <main className="public-page thanks-page">
@@ -37,9 +36,14 @@ export default async function ThankYouPage({
             <Icon name="check" />
           </span>
           <p className="thanks-kicker">Sent to the form owner</p>
-          <h1 className="thanks-form-title">{form.title}</h1>
+          <h1 className="thanks-form-title">{found.title}</h1>
           <div className="thanks-copy">
-            <ThankYouBlocks blocks={form.thankYou} answers={answers} />
+            <ThankYouBlocks
+              resolution={resolveThankYou(found.thankYou, {
+                kind: "respondent",
+                answers,
+              })}
+            />
           </div>
           <div className="thanks-end" aria-hidden="true">
             <span />

@@ -7,6 +7,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
+    "test:unit": "node --test lib/submission.test.ts lib/form-reading.test.ts lib/thank-you.test.ts lib/editing.test.ts",
     "reset": "node scripts/reset-data.mjs"
   },
   "dependencies": {

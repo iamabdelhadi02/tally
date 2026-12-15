@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Shell } from "@/components/shell";
-import { currentAccount, readForm } from "@/lib/service";
+import { currentAccount, readFormHeader } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function DeleteFormPage({
   if (!(await currentAccount())) redirect("/");
 
   const { formId } = await params;
-  const form = readForm(formId);
+  const form = readFormHeader(formId);
   if (!form) notFound();
 
   return (

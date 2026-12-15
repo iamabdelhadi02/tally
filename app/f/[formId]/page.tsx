@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Wordmark } from "@/components/wordmark";
 import {
-  readForm,
+  readPublicForm,
   takeSubmissionDraft,
   type FormQuestion,
   type SubmissionRefusalReason,
@@ -30,7 +30,8 @@ export async function generateMetadata({
   params: Promise<{ formId: string }>;
 }): Promise<Metadata> {
   const { formId } = await params;
-  const form = readForm(formId);
+  // Same request-memoized read the page below makes — one read total.
+  const form = readPublicForm(formId);
   return form
     ? { title: form.title, description: `Answer ${form.title}.` }
     : { title: "This page is not here." };
@@ -44,27 +45,20 @@ export default async function PublicFormPage({
   searchParams: Promise<{ refused?: string }>;
 }) {
   const { formId } = await params;
-  const form = readForm(formId);
+  const form = readPublicForm(formId);
   if (!form) notFound();
 
   const query = await searchParams;
+  // The draft comes back sanitized for this Form — refusals only for its
+  // Questions, a Single choice's typed value already resolved to an
+  // Option id — so the page renders it without re-validating.
   const draft = query.refused ? takeSubmissionDraft(formId, query.refused) : null;
   const refusals = new Map<string, SubmissionRefusalReason>();
-  const typedValues: Record<string, string> = {};
   if (draft) {
-    for (const [key, value] of Object.entries(draft.values)) typedValues[key] = value;
-    for (const entry of draft.refusals) {
-      if (
-        entry.reason !== "no_questions" &&
-        Object.hasOwn(refusalText, entry.reason) &&
-        form.questions.some((question) => question.id === entry.questionId)
-      ) {
-        refusals.set(entry.questionId, entry.reason);
-      }
-    }
+    for (const entry of draft.refusals) refusals.set(entry.questionId, entry.reason);
   }
-  const typedValue = (questionId: string) =>
-    Object.hasOwn(typedValues, questionId) ? typedValues[questionId] : "";
+  const typedValues = draft?.values ?? {};
+  const typedValue = (questionId: string) => typedValues[questionId] ?? "";
   const hasErrors = refusals.size > 0;
   const hasRequired = form.questions.some((question) => question.required);
   const firstErrorId = form.questions.find((question) => refusals.has(question.id))?.id;
@@ -153,10 +147,7 @@ export default async function PublicFormPage({
                                 name={question.id}
                                 value={option.id}
                                 autoFocus={question.id === firstErrorId && optionIndex === 0}
-                                defaultChecked={
-                                  typedValue(question.id) === option.id ||
-                                  typedValue(question.id) === option.label
-                                }
+                                defaultChecked={typedValue(question.id) === option.id}
                               />
                               <span className="choice-radio" aria-hidden="true" />
                               <span className="choice-label">{option.label}</span>

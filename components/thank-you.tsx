@@ -1,35 +1,26 @@
-import type { ThankYouBlock } from "@/lib/service";
+import type { ThankYouResolution } from "@/lib/service";
 
-export function ThankYouBlocks({
-  blocks,
-  answers,
-}: {
-  blocks: ThankYouBlock[];
-  // Question id -> the answer from this Submission. Without answers (the
-  // Account's own view) a mention shows the Question's prompt.
-  answers?: Map<string, string>;
-}) {
-  if (!blocks.some((block) => block.kind !== "break")) {
-    return <p className="thanks-line">Thanks, your response has been sent.</p>;
-  }
-
-  const lines: ThankYouBlock[][] = [[]];
-  for (const block of blocks) {
-    if (block.kind === "break") lines.push([]);
-    else lines[lines.length - 1]?.push(block);
+// Renders an already-resolved Thank-you page (see resolveThankYou in
+// lib/thank-you.ts): the fixed sentence when the Form has no page, or
+// one paragraph per line with mentions already filled for the mode —
+// the Question's prompt in the Account's preview, the Respondent's
+// Submission answer (or blank) on the public thanks page.
+export function ThankYouBlocks({ resolution }: { resolution: ThankYouResolution }) {
+  if (resolution.kind === "default") {
+    return <p className="thanks-line">{resolution.sentence}</p>;
   }
 
   return (
     <>
-      {lines.map((line, index) => (
+      {resolution.lines.map((line, index) => (
         <p className="thanks-line" key={index}>
-          {line.map((block) =>
-            block.kind === "mention" ? (
-              <span className="mention" key={block.id}>
-                {answers ? (answers.get(block.questionId) ?? "") : block.prompt}
+          {line.map((segment) =>
+            segment.kind === "mention" ? (
+              <span className="mention" key={segment.id}>
+                {segment.text}
               </span>
             ) : (
-              <span key={block.id}>{block.kind === "text" ? block.text : null}</span>
+              <span key={segment.id}>{segment.text}</span>
             ),
           )}
         </p>

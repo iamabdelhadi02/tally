@@ -1,28 +1,42 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { hashPassword } from "./passwords";
+import { hashPassword } from "./passwords.ts";
+
+// Internal store seam: deepened modules receive a Store handle from their
+// caller instead of creating one. The production adapter is the file-backed
+// SQLite store below; tests use createInMemoryStore(). Nothing about this
+// seam appears on any external interface — callers never see a Store.
+
+export type Store = DatabaseSync;
 
 const SEED_VERSION = "1";
 
-// The demo store lives in data/; the e2e suite points TALLY_DATA_DIR at a
-// throwaway directory so a test run can never touch the handed-over state.
-const dataDir = process.env.TALLY_DATA_DIR
-  ? path.resolve(process.cwd(), process.env.TALLY_DATA_DIR)
-  : path.join(process.cwd(), "data");
-const dbPath = path.join(dataDir, "service.sqlite");
-const versionPath = path.join(dataDir, "seed-version");
+const globalForDb = globalThis as unknown as { serviceDb?: Store };
 
-const globalForDb = globalThis as unknown as { serviceDb?: DatabaseSync };
-
-export function getDb() {
+export function getDb(): Store {
   if (!globalForDb.serviceDb) {
-    globalForDb.serviceDb = openDb();
+    globalForDb.serviceDb = openProductionStore();
   }
   return globalForDb.serviceDb;
 }
 
-function openDb() {
+// Test adapter: a fresh in-memory store with the same schema and seed.
+export function createInMemoryStore(): Store {
+  return initializeStore(new DatabaseSync(":memory:"));
+}
+
+// Production adapter: the demo store lives in data/; the e2e suite points
+// TALLY_DATA_DIR at a throwaway directory so a test run can never touch the
+// handed-over state. Paths resolve when the store is first opened, not at
+// module load.
+function openProductionStore(): Store {
+  const dataDir = process.env.TALLY_DATA_DIR
+    ? path.resolve(process.cwd(), process.env.TALLY_DATA_DIR)
+    : path.join(process.cwd(), "data");
+  const dbPath = path.join(dataDir, "service.sqlite");
+  const versionPath = path.join(dataDir, "seed-version");
+
   mkdirSync(dataDir, { recursive: true });
 
   let recorded = "";
@@ -37,7 +51,10 @@ function openDb() {
     writeFileSync(versionPath, SEED_VERSION);
   }
 
-  const db = new DatabaseSync(dbPath);
+  return initializeStore(new DatabaseSync(dbPath));
+}
+
+function initializeStore(db: DatabaseSync): Store {
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(`
     CREATE TABLE IF NOT EXISTS account (

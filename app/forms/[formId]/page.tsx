@@ -5,11 +5,14 @@ import { Icon, type IconName } from "@/components/icon";
 import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
 import { ThankYouBlocks } from "@/components/thank-you";
+import { editRefusals, isEditRefusal } from "@/lib/editing";
 import {
   addableKinds,
   currentAccount,
   minOptions,
   readForm,
+  readFormHeader,
+  resolveThankYou,
   type QuestionKind,
 } from "@/lib/service";
 
@@ -21,7 +24,7 @@ export async function generateMetadata({
   params: Promise<{ formId: string }>;
 }): Promise<Metadata> {
   const { formId } = await params;
-  const form = readForm(formId);
+  const form = readFormHeader(formId);
   return { title: form ? form.title : "Form" };
 }
 
@@ -57,6 +60,9 @@ export default async function FormPage({
 
   const { formId } = await params;
   const { refused, saved } = await searchParams;
+  // The refusal vocabulary lives in lib/editing.ts; an unrecognized
+  // value is simply not an editor refusal and shows no alert.
+  const refusedReason = isEditRefusal(refused) ? refused : undefined;
   const form = readForm(formId);
   if (!form) notFound();
 
@@ -88,8 +94,8 @@ export default async function FormPage({
                   type="text"
                   autoComplete="off"
                   defaultValue={form.title}
-                  aria-invalid={refused === "title" || undefined}
-                  aria-describedby={refused === "title" ? "form-title-error" : undefined}
+                  aria-invalid={refusedReason === editRefusals.title || undefined}
+                  aria-describedby={refusedReason === editRefusals.title ? "form-title-error" : undefined}
                 />
               </label>
               <button className="btn btn-quiet title-save" type="submit">
@@ -130,7 +136,7 @@ export default async function FormPage({
           </span>
         </div>
 
-        {refused === "title" ? (
+        {refusedReason === editRefusals.title ? (
           <p id="form-title-error" className="form-alert" role="alert">
             <Icon name="alert" />
             <span>A Form needs a title.</span>
@@ -204,14 +210,14 @@ export default async function FormPage({
               </span>
             </div>
 
-            {refused === "prompt" ? <RefusalAlert message="A Question needs a prompt." /> : null}
-            {refused === "question" ? (
+            {refusedReason === editRefusals.prompt ? <RefusalAlert message="A Question needs a prompt." /> : null}
+            {refusedReason === editRefusals.question ? (
               <RefusalAlert message="That Question was not added." />
             ) : null}
-            {refused === "min-options" ? (
+            {refusedReason === editRefusals.minOptions ? (
               <RefusalAlert message={`A Single choice needs at least ${minOptions} Options.`} />
             ) : null}
-            {refused === "option-label" ? <RefusalAlert message="An Option needs a label." /> : null}
+            {refusedReason === editRefusals.optionLabel ? <RefusalAlert message="An Option needs a label." /> : null}
 
             <ol className="question-list" aria-label="Questions">
               {form.questions.map((question, index) => (
@@ -385,10 +391,10 @@ export default async function FormPage({
               </span>
             </div>
 
-            {refused === "thank-you-text" ? (
+            {refusedReason === editRefusals.thankYouText ? (
               <RefusalAlert message="A Thank-you page needs some text." />
             ) : null}
-            {refused === "thank-you" ? (
+            {refusedReason === editRefusals.thankYou ? (
               <RefusalAlert message="That Thank-you page change was not saved." />
             ) : null}
 
@@ -399,7 +405,9 @@ export default async function FormPage({
                   Respondent preview
                 </p>
                 <div className="thanks-preview-canvas">
-                  <ThankYouBlocks blocks={form.thankYou} />
+                  <ThankYouBlocks
+                    resolution={resolveThankYou(form.thankYou, { kind: "preview" })}
+                  />
                 </div>
               </div>
 

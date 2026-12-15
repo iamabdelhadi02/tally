@@ -69,22 +69,8 @@ export function redirectTo(request: Request, pathname: string, search = "") {
   return url;
 }
 
-// Successful mutations redirect with ?saved=1 so the editor can confirm the
-// save, and with an anchor so a save deep in the page does not jump to the top.
-export function savedTo(request: Request, pathname: string, anchor?: string) {
-  const url = redirectTo(request, pathname, "?saved=1");
-  if (anchor) url.hash = anchor;
-  return url;
-}
-
-// A refused edit returns the reader to the section that needs attention.
-export function refusedTo(
-  request: Request,
-  pathname: string,
-  reason: string,
-  anchor?: string,
-) {
-  const url = redirectTo(request, pathname, `?refused=${reason}`);
-  if (anchor) url.hash = anchor;
-  return url;
-}
+// Editor mutation redirects (?saved= / ?refused= with an anchor back
+// to the edited section) are built by lib/editing.ts, the one module
+// that owns editor outcomes. redirectTo above stays here as the
+// single shared URL builder that module's adapter (and the sign-in,
+// sign-out, and Respondent-submission adapters) feed from.

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { RefusalAlert } from "@/components/refusal";
 import { Shell } from "@/components/shell";
+import { editRefusals, isEditRefusal } from "@/lib/editing";
 import { currentAccount } from "@/lib/service";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function NewFormPage({
   if (!(await currentAccount())) redirect("/");
 
   const { refused } = await searchParams;
-  const showError = refused === "title";
+  const showError = isEditRefusal(refused) && refused === editRefusals.title;
 
   return (
     <Shell width="document" current="section">
